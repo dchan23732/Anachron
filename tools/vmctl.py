@@ -107,6 +107,7 @@ def main():
     if c == "start": start(d, o.image)
     if not alive(d): print(f"workspace '{o.w}' is not running; use: ./anachron vm -w {o.w} start", file=sys.stderr); return 99
     lock = open(d / "lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)      # one request at a time
+    v = None
     try:
         v = Running(d)
         if c == "screen": print(v.screen()); return 0
@@ -136,7 +137,7 @@ def main():
     except IndexError: ap.error(f"{c}: argument missing")
     except GuestError as e: print(e, file=sys.stderr); return 99
     except (LinkDown, OSError) as e:
-        if c == "stop" and alive(d): Running(d).qmp("quit"); print("the guest did not answer; switched off"); return 0
+        if c == "stop" and alive(d): quit(d, v); print("the guest did not answer; switched off"); return 0
         print(f"{e}\nThe guest is not answering. Try: reset, or back NAME.", file=sys.stderr); return 99
     return 0
 
