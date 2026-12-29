@@ -74,6 +74,8 @@ Provided by the user, 2026-12-29. Not yet tested on Anachron work.
 - Parallel workers each need their own copy of the source tree.
 - Before relying on either: 20 tool calls in a row, a small DOS .COM program, finding a planted bug, recall at long context.
 - Load a model around the end of M1, not before.
+- Profiles and switching: `config/models.toml`. Flash Next runs at 128K; Qwen4 at 256K with 3 requests or 1M with 1.
+- Strata's plan says it ignores `--parallel 3` for the Qwen4 GGUF, though the IQ4_XS GGUF ran with 2 slots. To be settled at the first start.
 
 ## Compatibility ladder
 
@@ -180,6 +182,7 @@ Every stage keeps a boot test on the older configuration until we retire it deli
 - **M0: done 2026-12-29.** See `docs/JOURNAL.md`.
 
 - **M1: done 2026-12-29.** Agent stages A0 and A1 work. Shell: `docs/SHELL.md`. Agent guide: `docs/AGENT.md`.
+- **Agent inside the machine: text version built 2026-12-29**, ahead of A3 and without changing the roadmap: `docs/AI.md`. Not yet tried with a real model.
 
 ## Settled with the user (2026-12-29)
 

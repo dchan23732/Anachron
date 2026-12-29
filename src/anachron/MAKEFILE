@@ -11,6 +11,8 @@ all:
 	$(make)
 	cd ..\agent
 	$(make)
+	cd ..\ai
+	$(make)
 	cd ..\ash
 	$(make)
 	cd ..

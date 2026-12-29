@@ -10,5 +10,5 @@ all:	agent.exe
 
 agent.obj: agent.c
 
-agent.exe: agent.obj ..\LIB\low.obj ..\LIB\launch.obj
-	link agent+..\LIB\low+..\LIB\launch,agent,nul /CP:1;
+agent.exe: agent.obj ..\LIB\low.obj ..\LIB\launch.obj ..\LIB\link.obj
+	link agent+..\LIB\low+..\LIB\launch+..\LIB\link,agent,nul /CP:1;

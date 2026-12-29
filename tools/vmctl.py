@@ -18,7 +18,7 @@
 Option -w NAME chooses the workspace (default: main). Workspaces never touch the project's own files.
 Exit codes 0-255 are the guest's own; 253 = stopped after a time-out, 254 = crashed. Trouble with the machine itself: message on stderr, code 99.
 """
-import argparse, difflib, fcntl, os, shutil, socket, subprocess, sys, time
+import argparse, difflib, fcntl, os, shutil, socket, subprocess, sys, threading, time
 from pathlib import Path
 from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT / "tools"))
@@ -30,8 +30,12 @@ class Running(vmmod.VM):
     def __init__(self, d):
         self.dir = SimpleNamespace(name=str(d))
         self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(30); self.s.connect(f"{d}/qmp")
-        self.f = self.s.makefile("rw"); self.f.readline(); self.qmp("qmp_capabilities")
+        self.f = self.s.makefile("rw"); self.f.readline(); self.turn = threading.RLock(); self.qmp("qmp_capabilities")
         self.p = SimpleNamespace(poll=lambda: None if alive(d) else 0)
+    def qmp(self, *a, **k):
+        with self.turn: return super().qmp(*a, **k)
+    def mem(self, *a):
+        with self.turn: return super().mem(*a)
     def hmp(self, line):
         r = self.qmp("human-monitor-command", **{"command-line": line}).strip()
         if "rror" in r: raise LinkDown(r)
@@ -42,17 +46,34 @@ def alive(d):
     try: pid = int((d / "pid").read_text()); return b"anachron-" + d.name.encode() in Path(f"/proc/{pid}/cmdline").read_bytes()
     except (OSError, ValueError): return False
 
-def start(d, image=None):
+def start(d, image=None, mode="agent", window=False):
+    """mode "agent": commands come from the host (this tool). Mode "ai": the agent runs inside (tools/ai.py)."""
     if alive(d): return
     d.mkdir(parents=True, exist_ok=True); disk = d / "disk.qcow2"
     if not disk.exists():       # a private copy of the image, so rebuilding the project cannot disturb it
         subprocess.run(["cp", "--sparse=always", image or ROOT / "build/anachron.img", d / "base.img"], check=True); (d / "base.img").chmod(0o444)
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-b", "base.img", "-F", "raw", disk], check=True)
-    for n in ("qmp", "com1"): (d / n).unlink(missing_ok=True)
-    subprocess.run(["qemu-system-i386", "-name", f"anachron-{d.name}", "-M", vmmod.MACHINE, "-accel", "kvm", "-cpu", "pentium", "-m", "16",
-        "-drive", f"file={disk},format=qcow2,if=ide,index=0", "-display", "none", "-vga", "std", "-nic", "none",
-        "-chardev", f"socket,id=com1,path={d}/com1,server=on,wait=off", "-serial", "chardev:com1", "-fw_cfg", "name=opt/anachron/agent,string=1",
-        "-qmp", f"unix:{d}/qmp,server=on,wait=off", "-daemonize", "-pidfile", d / "pid"], check=True)
+    for n in ("qmp", "com1", "com2", "pid"): (d / n).unlink(missing_ok=True)
+    cmd = ["qemu-system-i386", "-name", f"anachron-{d.name}", "-M", vmmod.MACHINE, "-accel", "kvm", "-cpu", "pentium", "-m", "16",
+        "-drive", f"file={disk},format=qcow2,if=ide,index=0", "-vga", "std", "-nic", "none", "-fw_cfg", f"name=opt/anachron/{mode},string=1", "-pidfile", d / "pid"]
+    for n in ("com1", "com2"): cmd += ["-chardev", f"socket,id={n},path={d}/{n},server=on,wait=off", "-serial", f"chardev:{n}"]
+    cmd += ["-qmp", f"unix:{d}/qmp,server=on,wait=off"]
+    if not window: subprocess.run([*cmd, "-display", "none", "-daemonize"], check=True); return
+    with open(d / "qemu.log", "w") as log: p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    for _ in range(100):
+        if p.poll() is not None: raise LinkDown("QEMU did not start: " + (d / "qemu.log").read_text())
+        if (d / "qmp").exists() and alive(d): return
+        time.sleep(0.05)
+    raise LinkDown("QEMU did not start in 5 seconds")
+
+def quit(d, v=None):
+    """Switch the machine off at once; everything DOS has written is on its disk."""
+    if not alive(d): return
+    try: (v or Running(d)).qmp("quit")      # QEMU listens to one connection only: use the one there is
+    except (OSError, ValueError): pass
+    for _ in range(100):
+        if not alive(d): return
+        time.sleep(0.05)
 
 def changes(a):
     """Compare source files in D:\\SRC with what this workspace started from."""

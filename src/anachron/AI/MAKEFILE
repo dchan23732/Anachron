@@ -1,0 +1,18 @@
+#**     makefile for the agent that lives in the machine
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+extcsw	=-Gs -I..\LIB
+lib	=..\LIB
+
+all:	ai.exe
+
+ai.obj: ai.c ai.h ..\LIB\low.h
+
+screen.obj: screen.c ai.h
+
+tools.obj: tools.c ai.h ..\LIB\low.h
+
+ai.exe: ai.obj screen.obj tools.obj ..\LIB\low.obj ..\LIB\launch.obj ..\LIB\link.obj
+	link ai+screen+tools+..\LIB\low+..\LIB\launch+..\LIB\link,ai,nul /STACK:6144 /CP:1;

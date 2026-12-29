@@ -1,0 +1,33 @@
+# Models the agent inside Anachron can use. Only one runs at a time; the relay (tools/ai.py) switches between them.
+# "preset" is a saved Strata preset (strata launch --list-presets). To add a model: save a preset, add a section here.
+
+default = "builder"
+switch = "ask"          # when the agent wants another model: ask, auto or never
+url = "http://127.0.0.1:8080"
+start = ["strata", "launch", "--preset", "{preset}", "--access", "local", "--restart", "--no-tui", "--yes"]
+stop = ["strata", "launch", "--stop"]
+# "--access local" keeps the model private to this computer. Your presets say "lan" without a key; remove it here to use them as saved.
+refuse_while = ["ComfyUI"]      # programs that need the graphics card for themselves
+compact_at = 80         # per cent of the context at which the conversation is summarised
+max_steps = 200         # model calls per request before the agent pauses
+
+[profiles.builder]
+preset = "iq3_s-128k"
+title = "Flash Next"
+model = "flash-next"            # must appear in the name the server reports
+context = 131072
+use = "kernel, assembly, debugging, design. Strongest, one request at a time"
+
+[profiles.helper]
+preset = "ud-q4_k_xl-256k-3parallel"
+title = "Qwen4 256K x3"
+model = "qwen4-35b-a3b-ud-q4_k_xl"
+context = 262144
+use = "tests, reading lots of code, reviews, documentation. Fast, three workspaces at once"
+
+[profiles.long]
+preset = "ud-q4_k_xl-1m"
+title = "Qwen4 1M"
+model = "qwen4-35b-a3b-ud-q4_k_xl"
+context = 1048576
+use = "one very long conversation"

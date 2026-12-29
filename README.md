@@ -10,6 +10,7 @@ system that runs only in QEMU, with an AI agent inside that helps build it. Plan
     ./anachron backups    list milestone backups
 
     ./anachron selfbuild  rebuild the system inside itself and compare with the Linux build
+    ./anachron ai         the agent inside Anachron, in a window: see docs/AI.md
     ./anachron vm         workspaces for an agent (or you): see docs/AGENT.md
 
 Restore a milestone into a new folder (never overwrites): `./anachron restore M0 ~/Anachron-M0`

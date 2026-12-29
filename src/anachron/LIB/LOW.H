@@ -25,3 +25,8 @@ extern void halt(void);
 extern int  launch(char *prog, char *tail, unsigned envseg, int *how);
 extern char *crashtext(struct crash *p, char *buf);
 extern struct crash lastcrash;
+
+/* LINK.C */
+extern void mkcrc(void);
+extern unsigned crc(unsigned char *p, unsigned n);
+extern int  invited(char *want);        /* was QEMU started with this -fw_cfg name? */

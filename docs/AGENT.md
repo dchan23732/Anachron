@@ -51,3 +51,5 @@ Do not trust a build because it printed nothing alarming; check its exit code. S
   look strange, go `back` rather than debugging a damaged machine.
 - A crash inside DOS itself, or a program that turns off everything, ends in "not answering": `reset` or `back`.
 - Programs that read an empty input forever (for example `debug <nul`) can need a `reset`.
+
+This guide is for an agent that works from the host. The agent that lives in the machine is described in AI.md.

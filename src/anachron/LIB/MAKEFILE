@@ -6,8 +6,10 @@ hinc	=..\..\H
 extcsw	=-Gs -I..\LIB
 lib	=..\LIB
 
-all:	low.obj launch.obj
+all:	low.obj launch.obj link.obj
 
 low.obj: low.asm
 
 launch.obj: launch.c low.h
+
+link.obj: link.c low.h

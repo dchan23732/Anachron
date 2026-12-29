@@ -29,3 +29,14 @@ Decisions and dead ends, newest last.
 - Making COMMAND /C honest broke makefiles that delete missing files; hence the DEL exception.
 - With the default link options a C program holds a full 64 KB data segment. AGENT and ASH are linked with /CP:1, or MASM runs out of memory.
 - Dead end: patching LOCATE.ASM (EXE2BIN). It is not used; E2BINIT.ASM is the live code.
+
+## The agent moves in (2026-12-29)
+
+- `AI.EXE` is an ordinary DOS program: screen, tools, approvals and the loop that decides when to go on. The relay on the host keeps the
+  conversation, because the machine may crash at any moment, and because 640 KB cannot hold it.
+- The guest asks and the host answers, on COM2. Requests are numbered and repeated until answered, so a lost byte or a restart does nothing twice.
+- Scrolled-away lines live in the unused 28 KB of text video memory. Looking back costs no RAM.
+- Results of several calls must reach the model in the order of the calls, also after a restart.
+- Undo loads the checkpoint and then restarts: the program that was running belongs to a conversation that has moved on.
+- QEMU's control socket serves one connection. A second one waits for ever.
+- Tests use `tests/fake_model.py`; no graphics card needed.
