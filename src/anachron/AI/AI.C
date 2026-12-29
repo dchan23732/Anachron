@@ -280,6 +280,17 @@ static char *help[] = {
     0
 };
 
+static void kernel()                    /* say which system this is; see src/heart/service.c */
+{
+    union REGS r;
+    char b[80];
+    r.x.ax = 0x4845; r.x.bx = r.x.cx = 0;
+    int86(0x15, &r, &r);
+    if (r.x.cflag || r.x.ax != 0x4845) strcpy(b, "This is DOS without the 32-bit kernel.");
+    else sprintf(b, "DOS runs inside the 32-bit kernel, Heart (M2, step %u).", r.x.bx & 0xFF);
+    scr_line(b, C_NOTE);
+}
+
 static int command(s)                   /* 0 = leave */
 char *s;
 {
@@ -328,6 +339,7 @@ char **argv;
     p += strlen(p) + 1;
     bar();
     scr_line("I live in this machine and can change it. Say what you want; /help lists commands.", C_NOTE);
+    kernel();
     if (*p) scr_line(p, state == 2 ? C_USER : C_NOTE);
     if (state == 1) restarted(call, tool);
     if (state) work();

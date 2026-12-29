@@ -13,6 +13,7 @@ struct boot {
     u32 stub;           /* linear address of the loader */
     u32 cmdline;        /* linear address of the text after DEVICE= */
     u32 cs, ip, ss, sp; /* where DOS goes on, as a guest */
+    u32 int15;          /* offset of the loader's INT 15h entry */
 };
 
 /* What entry.S saves when the processor reports a fault. */
@@ -46,6 +47,20 @@ void panic(struct frame *f, const char *why);
 void paging_init(u32 ext_kb);
 int bios_memory(struct frame *f);       /* memory.c: INT 15h calls about memory above 1 MB; 0 = not one of them */
 extern u32 guest_ext_kb;
+int service(struct frame *f);           /* service.c: questions to the kernel itself; 0 = not one */
+
+void pic_init(void);                    /* pic.c */
+void pic_raise(u32 irq);
+int  pic_pending(void);
+u32  pic_accept(void);
+void pic_write(u32 port, u8 v);
+u8   pic_read(u32 port);
+
+void ports_init(u8 *map);               /* ports.c */
+u32  port_in(u32 port, u32 size);
+void port_out(u32 port, u32 size, u32 v);
+void restart(const char *why);
+extern u32 a20;
 
 /* The guest: DOS and all it runs, in virtual 8086 mode (vm86.c). */
 void guest_fault(struct frame *f);      /* the processor stopped the guest */
@@ -57,7 +72,7 @@ void load_tables(void);                 /* entry.S: use the kernel's own GDT and
 extern u8 tss[];
 extern u32 gdt[];
 
-struct stats { u32 faults, ints, irqs, held, cli, sti, pushf, popf, iret, hlt, odd; };
+struct stats { u32 faults, ints, irqs, held, cli, sti, pushf, popf, iret, hlt, odd, io; };
 extern struct stats stats;
 
 u32 kmain(struct boot *b);              /* returns only if it cannot start; not 0 */

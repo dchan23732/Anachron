@@ -6,12 +6,17 @@ hinc	=..\..\H
 extcsw	=-Gs -I..\LIB
 lib	=..\LIB
 
-all:	epoch.exe poweroff.exe crashme.exe divzero.com cleanrun.com
+all:	heart.exe epoch.exe poweroff.exe crashme.exe divzero.com cleanrun.com
 
 epoch.obj: epoch.c
 
 epoch.exe: epoch.obj
 	link epoch,,nul;
+
+heart.obj: heart.c
+
+heart.exe: heart.obj
+	link heart,,nul;
 
 poweroff.obj: poweroff.c
 

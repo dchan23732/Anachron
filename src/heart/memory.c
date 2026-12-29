@@ -1,5 +1,5 @@
 /*
- * Memory above 1 MB, as the guest knows it: INT 15h function 88h (how much) and 87h (copy). The BIOS would switch to protected mode
+ * Memory above 1 MB, as the guest knows it: INT 15h functions 88h and E801h (how much) and 87h (copy). The BIOS would switch to protected mode
  * for a copy, which a guest cannot do. The kernel's megabyte is left out: beyond 10FFFFh the guest's addresses continue behind it.
  */
 #include "heart.h"
@@ -24,6 +24,15 @@ int bios_memory(struct frame *f)
     if (ah == 0x88) {
         f->eax = (f->eax & 0xFFFF0000u) | (guest_ext_kb > 0xFFFF ? 0xFFFF : guest_ext_kb);
         f->eflags &= ~1u;
+        return 1;
+    }
+    if ((f->eax & 0xFFFF) == 0xE801) {                          /* KB up to 16 MB, and 64 KB blocks above */
+        a = guest_ext_kb > 15360 ? 15360 : guest_ext_kb; b = (guest_ext_kb - a) / 64;
+        f->eax = f->ecx = a; f->ebx = f->edx = b; f->eflags &= ~1u;
+        return 1;
+    }
+    if ((f->eax & 0xFFFF) == 0xE820 || ah == 0x89) {            /* the memory map shows the kernel's part; 89h enters protected mode */
+        f->eax = (f->eax & 0xFFFF00FFu) | 0x8600; f->eflags |= 1;
         return 1;
     }
     if (ah != 0x87) return 0;

@@ -43,6 +43,12 @@ interrupt:
         popal
         popf
         lret
+        /*
+         * INT 15h comes here first. ARPL does not exist in virtual 8086 mode: the processor stops at it, and the kernel knows
+         * the place. It answers the call, or goes on at the BIOS. Drivers that hook INT 15h later stay in the chain as usual.
+         */
+int15:  .byte   0x63
+
         .balign 16
 resident_end:                           /* everything below is given back to DOS after initialising */
 
@@ -211,6 +217,7 @@ b_cs:   .long   0
         .long   guest
 b_ss:   .long   0
 b_sp:   .long   0
+        .long   int15
         .balign 16
         .skip   1024
 stack_top:

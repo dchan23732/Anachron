@@ -6,7 +6,7 @@
 import argparse, struct, subprocess, sys, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; SRC = ROOT / "src/heart"
-CFLAGS = "-m32 -march=i486 -std=gnu99 -Os -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -fno-strict-aliasing -fno-tree-loop-distribute-patterns -mno-sse -mno-mmx -msoft-float -Wall -Wextra -Werror".split()
+CFLAGS = "-m32 -march=i486 -std=gnu99 -Os -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -fno-strict-aliasing -fno-tree-loop-distribute-patterns -mno-sse -mno-mmx -msoft-float --param=min-pagesize=0 -Wall -Wextra -Werror".split()
 
 def run(*c, cwd=None):
     r = subprocess.run([str(x) for x in c], cwd=cwd, capture_output=True, text=True)
@@ -19,7 +19,7 @@ def build(out, tcc=None, src=SRC):
         t = Path(t); objs = []
         for f in ["entry.S"] + sorted(p.name for p in src.glob("*.c")):
             o = t / (f + ".o"); objs.append(o)
-            if tcc and f.endswith(".c"): run(tcc, f"-B{tcc.parent}", f"-I{tcc.parent}/include", "-c", "-Wall", "-Werror", "-o", o, f, cwd=src)
+            if tcc and f.endswith(".c"): run(tcc, f"-B{tcc.parent}", f"-I{tcc.parent}/include", "-c", "--param=min-pagesize=0", "-Wall", "-Werror", "-o", o, f, cwd=src)
             else: run("gcc", *CFLAGS, "-c", "-o", o, f, cwd=src)
         run("ld", "-m", "elf_i386", "--build-id=none", "-z", "noexecstack", "--no-warn-rwx-segments", "-T", src / "heart.ld", "-o", t / "kernel.elf", *objs)
         run("objcopy", "-O", "binary", t / "kernel.elf", t / "kernel.bin")

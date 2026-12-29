@@ -121,7 +121,7 @@ def person_at_the_keyboard():
 @test
 def typing_ahead_loses_nothing():
     with session(headless=False, load=False) as r:
-        e = Eyes(r); screen(r, "I live in this machine"); e.type('PLAN [{"text":"' + "word " * 6 + '","slow":0.4}]\n'); screen(r, "word word"); e.type("typed too early\n"); screen(r, "You said: typed too early")
+        e = Eyes(r); screen(r, "DOS runs inside the 32-bit kernel"); e.type('PLAN [{"text":"' + "word " * 6 + '","slow":0.4}]\n'); screen(r, "word word"); e.type("typed too early\n"); screen(r, "You said: typed too early")
 @test
 def undo_puts_machine_and_conversation_back():
     with session(headless=False, load=False) as r:

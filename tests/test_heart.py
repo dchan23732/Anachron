@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for Heart, the 32-bit kernel."""
-import os, struct, sys, tempfile, time
+import threading, os, struct, sys, tempfile, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
@@ -19,24 +19,63 @@ def image(t, config=None, kernel=None):
 def runs(**kw):
     with booted(**kw) as v:
         has(v.debug(), "32-bit, cr0", OK); eq(heart.log(v.mem), v.debug()); has(v.run("ver"), "4.00")
-def flags_com():
+def com(name):
     import subprocess
     with tempfile.TemporaryDirectory() as t:
-        subprocess.run(["gcc", "-m32", "-c", "-o", f"{t}/f.o", ROOT / "tests/flags.S"], check=True)
+        subprocess.run(["gcc", "-m32", "-c", "-o", f"{t}/f.o", ROOT / f"tests/{name}.S"], check=True)
         subprocess.run(["ld", "-m", "elf_i386", "-Ttext=0x100", "--oformat=binary", "--no-warn-rwx-segments", "-o", f"{t}/f.com", f"{t}/f.o"], check=True)
         return (Path(t) / "f.com").read_bytes()
-def same_as_plain_dos(accel):
+# requested, not in service | in the handler, after its end | masked: stays away, comes later | moved to 68h | A20 on, off, on, off, on | copy
+PIC = "01 01 00 01 00 00 01 01 01 00 01 00 00 01 00 00 COPIED BY BIOS"
+def same_as_plain_dos(accel, name, last, reference=None):
+    """reference: the accelerator for plain DOS. KVM ignores the A20 line, so there the emulated machine is the one to match."""
     got = []
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as t:
         plain = image(t); [mkimage.mt(plain, v, "mdel", "::/ANACHRON/HEART.SYS") for v in "AB"]
-        for p in (plain, IMG):
-            with agent_vm(image=p, accel=accel) as a:
-                a.write("D:\\F.COM", flags_com()); r = a.run("d:\\f", 10); eq((r.code, r.how), (0, "exit")); has(r.output, "END"); got.append(r.output)
+        for p, acc in ((plain, reference or accel), (IMG, accel)):
+            with agent_vm(image=p, accel=acc) as a:
+                a.write("D:\\F.COM", com(name)); r = a.run("d:\\f", 10); eq((r.code, r.how), (0, "exit")); has(r.output, last); got.append(r.output)
     eq(got[1], got[0])
 @test
-def processor_behaves_as_without_kernel_kvm(): same_as_plain_dos("kvm")
+def processor_behaves_as_without_kernel_kvm(): same_as_plain_dos("kvm", "flags", "END")
 @test
-def processor_behaves_as_without_kernel_tcg(): same_as_plain_dos("tcg")
+def processor_behaves_as_without_kernel_tcg(): same_as_plain_dos("tcg", "flags", "END")
+@test
+def interrupt_controller_and_a20_behave_kvm(): same_as_plain_dos("kvm", "pic", PIC, "tcg")
+@test
+def interrupt_controller_and_a20_behave_tcg(): same_as_plain_dos("tcg", "pic", PIC)
+def restarts(code):
+    with agent_vm() as a:
+        a.write("D:\\R.COM", bytes.fromhex(code)); n = a.run("epoch status").output.split()[-1]
+        try: a.run("d:\\r", 6)
+        except Exception: pass
+        a.hello(20); eq(int(a.run("epoch status").output.split()[-1]), int(n) + 1); has(a.vm.debug(), "Heart: restart"); eq(a.run("heart").code, 0)
+@test
+def restart_through_keyboard_controller(): restarts("b0fee664fa f4 ebfd".replace(" ", ""))
+@test
+def restart_through_port_92(): restarts("e4920c01e692faf4ebfd")
+@test
+def restart_through_jump_to_bios(): restarts("ea0000ffff")
+@test
+def restart_through_int_19(): restarts("cd19")
+@test
+def restart_through_ctrl_alt_del():
+    with booted() as v:
+        v.qmp("send-key", keys=[{"type": "qcode", "data": k} for k in ("ctrl", "alt", "delete")]); time.sleep(1); v.wait("ANACHRON M1 READY", 20); has(v.debug(), "Heart: restart", OK)
+def nmi(accel):
+    """A program that waits with interrupts off, HLT and all, and is woken by an NMI."""
+    with agent_vm(accel=accel) as a:
+        code = bytes.fromhex("ba1801b80225cd21" "b402b257cd21" "faf4" "b402b24bcd21" "cd20"); code = code.replace(b"\x18\x01", bytes([len(code) & 255, 1]), 1) + b"\xcf"
+        a.write("D:\\N.COM", code)
+        t = threading.Timer(0.7, lambda: a.vm.qmp("inject-nmi")); t.start(); r = a.run("d:\\n", 5); t.join(); eq(r.output.strip(), "WK"); eq(a.run("ver").code, 0)
+@test
+def nmi_wakes_the_guest_kvm(): nmi("kvm")
+@test
+def nmi_wakes_the_guest_tcg(): nmi("tcg")
+@test
+def heart_command_tells():
+    with agent_vm() as a:
+        r = a.run("heart"); eq(r.code, 0); has(r.output, "Heart is running", "14208 KB"); has(a.run("heart log").output, "DOS is now a guest"); has(a.run("heart count").output, "hardware interrupts"); eq(a.run("heart what").code, 2)
 @test
 def dos_really_is_a_guest():
     with agent_vm() as a:

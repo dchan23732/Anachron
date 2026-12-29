@@ -8,6 +8,8 @@ Each tag can be [downloaded ready to run](../../releases) or built: `git checkou
 **Big change: a 32-bit kernel has the machine, and DOS is its guest** (from `m2-step2` on). To stay with DOS in charge, use `M1-agent` or `M1`.
 Design and progress: [docs/M2.md](docs/M2.md).
 
+- `m2-step3`: DOS has an interrupt controller and an A20 line of its own, made by the kernel, and restarting goes through the kernel.
+  `HEART` tells whether the kernel runs, `HEART COUNT` what it has done, `HEART LOG` its messages. The agent says at start which system it is in.
 - `m2-step2`: DOS, the BIOS and all programs run inside the kernel, in virtual 8086 mode. Hold Ctrl at start for DOS without it.
   RAM disks above 1 MB (`RAMDRIVE /E`) work and stay out of the kernel. Do not load `EMM386` together with the kernel.
 - The agent no longer loses letters typed while it is busy.

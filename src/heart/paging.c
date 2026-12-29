@@ -8,11 +8,14 @@
 
 extern char _end[];
 
+u32 *low_pages;
+
 void paging_init(u32 ext_kb)
 {
     u32 *dir = (u32 *)(((u32)_end + PAGE - 1) & ~(PAGE - 1u)), *t = dir + 1024;
     u32 top = 0x100000 + ext_kb * 1024, a, i;
 
+    low_pages = t;
     for (i = 0; i < 1024; i++) dir[i] = 0;
     for (a = 0; a < top; t += 1024) {
         dir[a >> 22] = (u32)t | 7;
