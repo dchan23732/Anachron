@@ -8,7 +8,7 @@ import ai, vmctl
 from kit import IMG, eq, has, main, test
 
 @contextlib.contextmanager
-def session(task=None, load=True, headless=True, profile=None, model="builder", **over):
+def session(task=None, load=True, headless=True, profile=None, model="helper", **over):
     """A running machine with its relay in a thread. s.wait_done() gives the final state."""
     with tempfile.TemporaryDirectory(prefix="anachron-ai-") as t:
         t = Path(t); vm = t / "vm"; k = socket.socket(); k.bind(("127.0.0.1", 0)); port = k.getsockname()[1]; k.close()
@@ -95,8 +95,8 @@ def broken_system_is_undone_and_the_agent_is_told():
         r.patience = 6; o = finish(r, 90); has(o[4], "restarted", "running A"); has(o[5], "running A, good A", "reverted")
 @test
 def model_is_switched_on_request():
-    with session([{"text": "x", "calls": [["use_model", {"name": "helper", "reason": "many files to read"}], ["run", {"command": "ver"}]]}, call(["use_model", {"name": "nobody", "reason": "?"}])]) as r:
-        o = finish(r); has(o[0], "You are now helper"); has(o[1], "Version 4.00"); has(o[2], "could not be understood"); eq(r.state["profile"], "helper"); eq(r.m.running()[0], "helper")
+    with session([{"text": "x", "calls": [["use_model", {"name": "expert", "reason": "many files to read"}], ["run", {"command": "ver"}]]}, call(["use_model", {"name": "nobody", "reason": "?"}])]) as r:
+        o = finish(r); has(o[0], "You are now expert"); has(o[1], "Version 4.00"); has(o[2], "could not be understood"); eq(r.state["profile"], "expert"); eq(r.m.running()[0], "expert")
 @test
 def model_is_not_started_without_consent():
     with session("hello", load=False, model=None) as r: finish(r); eq(r.m.running(), (None, None)); eq(len(r.msgs), 1); eq(r.done, "stopped"); has(r.problem, "No model is running", "--load")
@@ -104,10 +104,10 @@ def model_is_not_started_without_consent():
 def model_in_use_is_not_taken_away():
     with session("hello") as r:
         finish(r); other = ai.Models({**r.cfg}); other.lock = open(r.dirt / ".model.lock", "a+"); other.share()
-        has(r.m.switch("helper", print), "another workspace"); eq(r.m.running()[0], "builder"); other.free(); eq(r.m.switch("helper", lambda l: None), None); eq(r.m.running()[0], "helper")
+        has(r.m.switch("expert", print), "another workspace"); eq(r.m.running()[0], "helper"); other.free(); eq(r.m.switch("expert", lambda l: None), None); eq(r.m.running()[0], "expert")
 @test
 def long_conversation_is_summarised():
-    with session([call(["run", {"command": "ver"}], used=120000), call(["run", {"command": "echo after"}])]) as r:
+    with session([call(["run", {"command": "ver"}], used=240000), call(["run", {"command": "echo after"}])]) as r:
         finish(r); has(r.msgs[0]["content"], "PLAN", "SUMMARY: all well"); has(json.dumps(r.msgs), "echo after", "All steps done"); assert list(r.d.glob("ai-before-*.json"))
 @test
 def person_at_the_keyboard():
@@ -115,7 +115,7 @@ def person_at_the_keyboard():
         e = Eyes(r); screen(r, "I live in this machine"); e.type("hello there\n"); screen(r, "You said: hello there")
         e.type('/new\n'); screen(r, "New conversation"); eq(r.msgs, [])
         e.type('PLAN [{"text":"' + "word " * 8 + '","slow":0.5}]\n'); screen(r, "word word"); time.sleep(0.3); e.type("\x1b"); wait(lambda: r.msgs and "stopped by the user" in r.msgs[-1]["content"], 8, "the stop")
-        e.type("/model helper\n"); screen(r, "Ready."); eq(r.m.running()[0], "helper"); e.type("/model\n"); screen(r, "(running)")
+        e.type("/model expert\n"); screen(r, "Ready."); eq(r.m.running()[0], "expert"); e.type("/model\n"); screen(r, "(running)")
         e.type("/shell\n"); screen(r, "EXIT returns"); e.type("echo in the shell\nexit\n"); screen(r, "(running)"); e.type("/ask on\n"); screen(r, "Every step")
         e.type('PLAN [{"calls":[["run",{"command":"echo no >d:\\\\no.txt"}]]}]\n'); screen(r, "Do this?"); e.type("n"); wait(lambda: any("user stopped" in str(m["content"]) for m in r.msgs), 8, "the refusal")
 @test

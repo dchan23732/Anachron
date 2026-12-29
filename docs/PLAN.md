@@ -67,13 +67,14 @@ Provided by the user, 2026-12-29. Not yet tested on Anachron work.
 
 | Model | Role | Limits |
 |---|---|---|
-| Qwen 3.8 Flash Next IQ3_S | Main builder: kernel, assembly, debugging, design | Uses almost all the hardware; 20-40 tok/s |
-| Qwen4 35B A3B UD_Q4_K_XL | Fast helper: reading lots of code, testing, logs, docs | 3 parallel requests at 256k context, or 1 at up to 1M |
+| Qwen 3.8 Flash Next IQ3_S | Specialist for problems the others are stuck on | Uses almost all the hardware; 20-40 tok/s |
+| Qwen4 35B A3B UD_Q4_K_XL | Default for all work | 3 parallel requests at 256k context, or 1 at up to 1M |
 
 - Run only one at a time, with ComfyUI closed. Batch work to limit model swaps.
 - Parallel workers each need their own copy of the source tree.
 - Before relying on either: 20 tool calls in a row, a small DOS .COM program, finding a planted bug, recall at long context.
 - Load a model around the end of M1, not before.
+- **Changed with the user, 2026-12-29, after the first exam:** Qwen4 35B is the default for all work; the user calls in Flash Next by hand for problems the others are stuck on.
 - Profiles and switching: `config/models.toml`. Flash Next runs at 128K; Qwen4 at 256K with 3 requests or 1M with 1.
 - Strata's plan says it ignores `--parallel 3` for the Qwen4 GGUF, though the IQ4_XS GGUF ran with 2 slots. To be settled at the first start.
 

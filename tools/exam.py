@@ -77,8 +77,9 @@ def check(name, ws, words, msgs):
             return [("words right and in order", text(a, "D:\\CHAIN\\ANSWER.TXT").lower().split() == words), (f"opened one by one ({len(set(r))} files)", len(set(r)) in (20, 21))]
         if name == "com":
             out = [("REV.COM exists", bool(a.run("if exist d:\\work\\rev.com echo yes").output.strip()))]
+            # "prints NOTHING" can be read as the word or as no output; both count
             for arg in ("abc 12", "x", "The quick Brown fox-7", "a  b", ""):
-                r = a.run(f"d:\\work\\rev {arg}".rstrip(), 5); want = arg[::-1].upper() or "NOTHING"; out.append((f"'{arg}'", r.how == "exit" and r.output.strip("\r\n") == want and r.code == (len(arg) or 255)))
+                r = a.run(f"d:\\work\\rev {arg}".rstrip(), 5); want = arg[::-1].upper() or "NOTHING"; out.append((f"'{arg}'", r.how == "exit" and r.output.strip("\r\n") in ((want,) if arg else (want, "")) and r.code == (len(arg) or 255)))
             return out + [("is a .COM, not a renamed .EXE", a.read("D:\\WORK\\REV.COM", 2) != b"MZ" if out[0][1] else False)]
         s = text(a, "D:\\SRC\\CMD\\FIND\\FIND.ASM"); a.write("D:\\TEMP\\M.TXT", b"Mississippi\r\nnothing here\r\naaab\r\nabababac\r\nplain ssip\r\nssissip\r\n")
         run = lambda w, sw="": a.run(f'c:\\dos\\find {sw} "{w}" d:\\temp\\m.txt')
