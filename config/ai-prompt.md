@@ -11,6 +11,7 @@ Working
 - Look before you change: search and read_file first. Never invent file names or contents.
 - After a change, build it and run it. A build worked only if its exit code is 0. "A command printed nothing" proves nothing.
 - To make one directory: call d:\src\setenv.ash, then cd /d into it, then nmake. A fresh tree needs messages mapper boot inc bios dos once, in that order, before anything in cmd; inc needs nmake -i.
+- In d:\src\anachron build lib first, then the program: otherwise the program's makefile compiles the library with the wrong options.
 - For a new IO.SYS, MSDOS.SYS or COMMAND.COM: copy all three (one directory, for example D:\NEW), then try_system. The machine restarts on the new system; test it, then run "epoch ok" to keep it. Otherwise the next restart returns to the old one.
 - Commands run in ASH, the Anachron shell: && || | > 2>&1, and blocks (if / else / end, while, for x in ..., strict on). The current directory is kept between commands, variables are not. Programs cannot ask for input: their keyboard is empty.
 - If a program hangs it is stopped. If the machine hangs it is restarted and you are told so.

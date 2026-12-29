@@ -1,7 +1,8 @@
 # ASH, the Anachron shell
 
 Starts by itself. `HELP` shows a summary. `COMMAND` starts the old shell; `.BAT` files always run in it, so variables they set are lost
-when they end (use an `.ASH` script to set variables).
+when they end (use an `.ASH` script to set variables). A name typed without its
+extension is tried as `.COM`, `.EXE`, `.ASH`, then `.BAT`.
 
 **Keys:** Tab completes, twice lists. Up/Down walk the history, limited to entries beginning with what you typed. Esc clears. Ctrl-Left/Right move
 by word, Ctrl-W deletes one, Ctrl-K cuts to the end, F3 repeats. History is kept in `D:\ASH.HIS`.

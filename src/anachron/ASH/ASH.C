@@ -208,10 +208,10 @@ char *p;
     return !_dos_findfirst(p, _A_HIDDEN | _A_SYSTEM, &f);
 }
 
-static int tryname(p)                   /* add an extension if needed */
+static int tryname(p)                   /* add an extension if needed; our .ASH scripts win over legacy .BAT */
 char *p;
 {
-    static char *ext[] = { ".COM", ".EXE", ".BAT", ".ASH" };
+    static char *ext[] = { ".COM", ".EXE", ".ASH", ".BAT" };
     char *b = p, *q, *e = p + strlen(p);
     int i;
     for (q = p; *q; q++) if (*q == '\\' || *q == ':') b = q + 1;

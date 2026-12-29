@@ -20,6 +20,16 @@ def chains_and_exit_codes():
         eq(sh(a, "crashme exit 5\nreturn 42").code, 42)
         eq(sh(a, 'echo "a && b" | find "&&"').output, '"a && b"\n')
 @test
+def names_without_extension():
+    """Programs first, then ASH's own scripts, then old batch files."""
+    with agent_vm() as a:
+        a.write("D:\\TEMP\\N.ASH", b"echo ash %1\r\n"); a.write("D:\\TEMP\\N.BAT", b"@echo bat %1\r\n"); a.write("D:\\TEMP\\B.BAT", b"@echo bat %1\r\n")
+        a.write("D:\\TEMP\\P.COM", bytes.fromhex("b8074ccd21")); a.write("D:\\TEMP\\P.ASH", b"echo wrong\r\n")
+        for c in ("d:\\temp\\n", "call d:\\temp\\n", "d:\\temp\\n.ash", "path d:\\temp;c:\\dos\nn"): eq(sh(a, c + " hi").output, "ash hi\n")
+        for c in ("d:\\temp\\n.bat", "d:\\temp\\b"): has(sh(a, c + " hi").output, "bat hi")
+        eq(sh(a, "d:\\temp\\p").code, 7)
+        has(sh(a, "call d:\\src\\setenv\nset").output, "INCLUDE=")
+@test
 def pipes_and_redirection():
     with agent_vm() as a:
         eq(sh(a, "echo zebra>d:\\temp\\z\necho apple>>d:\\temp\\z\nsort <d:\\temp\\z | find \"e\" | sort /r").output, "zebra\napple\n")

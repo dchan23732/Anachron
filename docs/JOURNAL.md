@@ -40,3 +40,13 @@ Decisions and dead ends, newest last.
 - Undo loads the checkpoint and then restarts: the program that was running belongs to a conversation that has moved on.
 - QEMU's control socket serves one connection. A second one waits for ever.
 - Tests use `tests/fake_model.py`; no graphics card needed.
+
+## Choosing the models (2026-12-29)
+
+- `./anachron exam PROFILE` gives a model four jobs through the real agent. Qwen4 Q4_K_XL (helper): chain, recall and bug passed; com was right
+  by either reading of an ambiguous sentence. Flash Next (expert): chain passed; com was right but ran out of 20 minutes; bug was stopped after
+  it had found the cause (step 11, the helper needed 33) and before it had changed anything; recall was not run.
+- Qwen4 IQ4_XS: com, bug and recall passed, chain 4 of 5. About 35% more tokens per second, long jobs not reliably shorter. Dropped.
+- First real job, done by the helper inside the machine in five and a half minutes: ASH now tries `.ASH` before `.BAT`. Twelve checks it could not see passed.
+- Building ASH alone compiles `LIB` with ASH's options: works, but is not the same program. Build `LIB` first.
+- Open: a COMMAND.COM started by ASH has little environment space (`SETENV.BAT` fails in it).
