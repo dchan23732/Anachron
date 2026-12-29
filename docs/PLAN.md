@@ -36,7 +36,7 @@ No shared writable system memory, no 16-bit code in the kernel, no global GUI lo
 | CPU | 32-bit x86, i686 | Virtual 8086 mode does not exist in 64-bit mode; we need it for DOS programs |
 | Machine | QEMU `pc`, pinned machine version, SeaBIOS | A machine that never changes underneath us |
 | DOS code | Original assembler/compiler from the source tree | Prove the baseline before changing tools |
-| New code | C + NASM, cross-compiled on Linux | Fast builds, good debugging |
+| New code | C with GNU assembler, built on Linux; TCC inside from M3 | Fast builds, good debugging, no extra packages |
 | Native program format | PE | Leaves the door open to a small Win32 subset later |
 | Filesystem | FAT16, then FAT32 + long names | Host tools can read it throughout |
 | QEMU | Stock; fork only when a specific need is proven | Far less upkeep |
@@ -119,7 +119,7 @@ Each one ends with a bootable image, passing tests and a git tag.
 *Done when:* a failing program's exit code reaches the host every time.
 
 **M2. New heart.** 32-bit kernel loads from DOS: paging, interrupts, timer, DOS moved into V86.
-`v4.0/src/MEMM` in the source tree is a useful period reference. *Hardest step; expect the most debugging.*
+`v4.0/src/MEMM` in the source tree is a useful period reference. *Hardest step; expect the most debugging.* Design: `docs/M2.md`.
 *Done when:* the M1 tests still pass with DOS running as a guest.
 
 **M3. New brain.** Preemptive multitasking, isolated processes, several DOS boxes, native programs and system calls.
