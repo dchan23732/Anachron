@@ -137,6 +137,7 @@ def workspace_checkpoint_and_rollback():
     try:
         vm("start"); vm("save", "clean"); vm("run", "del c:\\autoexec.bat & del c:\\config.sys & echo x >d:\\src\\setenv.bat"); eq(vm("run", "crashme exit 9", ok=False).returncode, 9)
         assert "AUTOEXEC" not in vm("ls", "c:\\*.*").stdout; vm("back", "clean"); has(vm("ls", "c:\\*.*").stdout, "AUTOEXEC", "CONFIG")
+        eq(vm("changes").stdout, "")
         vm("run", "echo ; new line>>d:\\src\\bios\\msload.asm"); has(vm("changes").stdout, "+++ b/src/dos/BIOS/MSLOAD.ASM", "+; new line")
         vm("stop"); vm("start"); has(vm("run", "type d:\\src\\bios\\msload.asm | find \"new line\"").stdout, "new line")
     finally: vm("stop", ok=False); vm("destroy", ok=False)

@@ -77,14 +77,15 @@ def quit(d, v=None):
 
 def changes(a):
     """Compare source files in D:\\SRC with what this workspace started from."""
-    stage = ROOT / "build/dos/.stage"; src = {".ASM", ".C", ".H", ".INC", ".ASH", ".SKL", ".TXT", ".LNK", ""}
+    import mkimage
+    tree = {k[4:]: v for k, v in mkimage.source_tree().items()}; src = {".ASM", ".C", ".H", ".INC", ".ASH", ".SKL", ".TXT", ".LNK", ""}
     def walk(g, rel):
         for e in a.list(f"{g}\\*.*"):
             if e.dir: yield from walk(f"{g}\\{e.name}", rel / e.name)
-            elif e.mtime[0] != 0x1221 or not (stage / rel / e.name).exists():      # 0x1221 = 1989-01-01, the date of untouched files
+            elif e.mtime[0] != 0x1221 or str(rel / e.name) not in tree:      # 0x1221 = 1989-01-01, the date of untouched files
                 if Path(e.name).suffix in src: yield f"{g}\\{e.name}", rel / e.name
     for g, rel in walk("D:\\SRC", Path(".")):
-        old = (stage / rel).read_bytes() if (stage / rel).exists() else b""; new = a.read(g)
+        old = tree.get(str(rel), b""); new = a.read(g)
         if new == old: continue
         host = f"src/anachron/{Path(*rel.parts[1:])}" if rel.parts[0] == "ANACHRON" else f"src/dos/{rel}"
         L = lambda b: b.decode("latin1").replace("\r\n", "\n").splitlines(True)
