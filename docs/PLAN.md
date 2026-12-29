@@ -1,7 +1,7 @@
 # Anachron: Evolving DOS 4.0 (draft 3, 2026-12-29)
 
 **Anachron** (from *anachronism*): the OS that arrived in the wrong decade. Bootloader: **Epoch**.
-A web search on 2026-12-29 found no OS or software with this name; do a proper trademark check before any public release.
+Web searches on 2026-12-29 found no OS or software with this name and no live trademark; that is not a legal clearance.
 
 **Pace:** no deadline. Meticulous over fast, and every milestone gets a polish pass before the next begins.
 
@@ -63,7 +63,7 @@ The model runs on the host (for example Qwen) or in the cloud; its hands live in
 
 ### Local models
 
-Provided by the user, 2026-12-29. Not yet tested on Anachron work.
+What the maintainer runs. Others can be added in `config/models.toml`.
 
 | Model | Role | Limits |
 |---|---|---|
@@ -72,11 +72,10 @@ Provided by the user, 2026-12-29. Not yet tested on Anachron work.
 
 - Run only one at a time, with ComfyUI closed. Batch work to limit model swaps.
 - Parallel workers each need their own copy of the source tree.
-- Before relying on either: 20 tool calls in a row, a small DOS .COM program, finding a planted bug, recall at long context.
-- Load a model around the end of M1, not before.
-- **Changed with the user, 2026-12-29, after the first exam:** Qwen4 35B is the default for all work; the user calls in Flash Next by hand for problems the others are stuck on.
+- Before relying on a model: `./anachron exam`, four jobs through the real agent. Results so far are in `docs/JOURNAL.md`.
+- Qwen4 is the default for all work. A person calls in Flash Next for problems the others are stuck on.
 - Profiles and switching: `config/models.toml`. Flash Next runs at 128K; Qwen4 at 256K with 3 requests or 1M with 1.
-- Strata's plan says it ignores `--parallel 3` for the Qwen4 GGUF, though the IQ4_XS GGUF ran with 2 slots. To be settled at the first start.
+- Strata's plan says it ignores `--parallel 3` for the Qwen4 GGUF, but three requests do run at once.
 
 ## Compatibility ladder
 
@@ -183,9 +182,9 @@ Every stage keeps a boot test on the older configuration until we retire it deli
 - **M0: done 2026-12-29.** See `docs/JOURNAL.md`.
 
 - **M1: done 2026-12-29.** Agent stages A0 and A1 work. Shell: `docs/SHELL.md`. Agent guide: `docs/AGENT.md`.
-- **Agent inside the machine: text version built 2026-12-29**, ahead of A3 and without changing the roadmap: `docs/AI.md`. Not yet tried with a real model.
+- **Agent inside the machine: text version built 2026-12-29**, ahead of A3 and without changing the roadmap: `docs/AI.md`. First real job done by a local model the same day.
 
-## Settled with the user (2026-12-29)
+## Settled (2026-12-29)
 
 - Compatibility: as much DOS software as possible without undermining the design; the named games can come much later.
 - Look: recognizably Windows-inspired.

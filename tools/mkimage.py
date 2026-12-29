@@ -79,7 +79,13 @@ def system_files():
         if p.parts[-2] not in ("BIOS", "DOS", "COMMAND", "SELECT"): t["DOS/" + p.name] = p.read_bytes()
     for p in sorted(OURS.glob("*/*.*")):
         if p.suffix in (".COM", ".EXE", ".ASH") : t["ANACHRON/" + p.name] = p.read_bytes()
+    t["ANACHRON/LICENSE.TXT"] = licenses()
     return t
+
+def licenses():
+    """Both MIT licenses ask to travel with every copy."""
+    t = "Anachron\n\n" + (ROOT / "LICENSE").read_text() + "\n\nMS-DOS 4.0, on which it is built\n\n" + (ROOT / "src/dos-LICENSE").read_text().replace("\r", "")
+    return t.replace("\n", "\r\n").encode("ascii")
 
 def state_sector():
     s = bytearray(512); s[0:16] = b"EPOCHST1" + bytes([0, 0xFF, 0, 0, 0, 0, 0, 0])
@@ -127,6 +133,7 @@ def source_tree():
     st = B / ".stage"; t = {f"SRC/{p.relative_to(st)}".upper(): p.read_bytes() for p in sorted(st.rglob("*")) if p.is_file()}
     t = {k: v for k, v in t.items() if "/SELECT/" not in k}
     t["SRC/TOOLS/NOSRVBLD.COM"] = (OURS / "UTIL/CLEANRUN.COM").read_bytes()   # that tool reads memory it never set
+    t["SRC/LICENSE.TXT"] = licenses()
     t["SRC/SETENV.BAT"] = SETENV.replace("\n", "\r\n").encode()
     t["SRC/SETENV.ASH"] = SETENV.replace("@ECHO OFF\n", "").replace("\n", "\r\n").encode()
     return t

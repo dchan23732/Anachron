@@ -1,8 +1,16 @@
-diff --git a/kvikdos.c b/kvikdos.c
-index e99b219..ecdabc1 100644
 --- a/kvikdos.c
 +++ b/kvikdos.c
-@@ -36,6 +36,7 @@
+@@ -2,6 +2,9 @@
+  * kvikdos.c: a very fast DOS emulator for Linux
+  * by pts@fazekas.hu at 2022-04-20
+  *
++ * Changed for Anachron on 2026-12-29: nested programs, --cwd, child exit codes and
++ * more. The list is in ANACHRON.md, the license in COPYING.
++ *
+  * This is free software, GNU GPL >=2.0. There is NO WARRANTY. Use at your risk.
+  *
+  * TODO(pts): Add filename mapping exceptions, e.g. `a86 long-filename.8 long-filename.obj' should just work, showing `LONG-FIL.8' to DOS.
+@@ -36,6 +39,7 @@
  #include <sys/ioctl.h>
  #include <sys/mman.h>
  #include <sys/stat.h>
@@ -10,7 +18,7 @@ index e99b219..ecdabc1 100644
  #include <termios.h>
  #include <unistd.h>
  
-@@ -156,7 +157,7 @@ static char detect_prog_filename_type(const char *prog_filename) {
+@@ -156,7 +160,7 @@
  /* A relatively small struct, no string buffers. */
  typedef struct DirState {
    char drive;  /* 'A', 'B', 'C', 'D', ... ('A' + DRIVE_COUNT - 1). */
@@ -19,7 +27,7 @@ index e99b219..ecdabc1 100644
    const char *linux_mount_dir[DRIVE_COUNT];  /* Linux directory to which the specific drive has been mounted, with '/' suffix (or empty), or NULL. Owned externally. linux_mount_dir[2] == "/tmp/foo/" maps DOS path C:\MY\FILE.TXT to Linux path /tmp/foo/MY/FILE.TXT .  */
    char case_mode[DRIVE_COUNT];  /* CASE_MODE_... indicating how letters in DOS filename characters should be converted to Linux (uppercase or lowercase). CASE_MODE_UPPERCASE (0) is the default. We could also call it case_fold. */
    const char *dos_prog_abs;  /* DOS absolute pathname of the program being run. Externally owned, can be NULL. */
-@@ -537,7 +538,7 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
+@@ -537,7 +541,7 @@
        }
        arg = *argv++;
       do_env:
@@ -28,7 +36,7 @@ index e99b219..ecdabc1 100644
          for (; (c = *p) != '\0' && c != '='; ++p) {
            if (c - 'a' + 0U <= 'z' - 'a' + 0U) *p &= ~32;  /* Convert variable name to uppercase. */
          }
-@@ -656,6 +657,16 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
+@@ -656,6 +660,16 @@
      } else if (0 == strncmp(arg, "--mem-mb=", 9)) {
        arg += 9;
        goto do_mem_mb;
@@ -45,7 +53,7 @@ index e99b219..ecdabc1 100644
      } else if (0 == strcmp(arg, "--kvm-check")) {
        is_kvm_check = 1;
      } else {
-@@ -1597,7 +1608,7 @@ static void get_dos_abspath_r(const char *p, const DirState *dir_state, char *ou
+@@ -1597,7 +1611,7 @@
          if (out_p == out_pend) { out_p = out_buf; goto done; }
          if (c == '\\' || c == '/') {
            *out_p++ = '\\';  /* Convert '/' to '\\'. */
@@ -54,7 +62,7 @@ index e99b219..ecdabc1 100644
          } else {
            *out_p++ = (c - 'a' + 0U <= 'z' - 'a' + 0U) ? c & ~32 : c;  /* Convert to uppercase. */
            /* TODO(pts) Truncate each component to 8.3 characters? */
-@@ -1791,6 +1802,56 @@ static char should_skip_exec_program(char const *dos_filename, const char *args,
+@@ -1791,6 +1805,56 @@
    }
  }
  
@@ -111,7 +119,7 @@ index e99b219..ecdabc1 100644
  typedef struct TtyState {
    int tty_in_fd;
    char is_tty_in_error;
-@@ -2136,7 +2197,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -2136,7 +2200,7 @@
          /* No attempt is made to deduplicate environment variables by name.
           * The user should supply unique names.
           */
@@ -120,7 +128,7 @@ index e99b219..ecdabc1 100644
        }
        if (do_set_dos_path) {  /* Set %PATH% to the directory of dos_prog_abs. Set once. */
          size_t size;
-@@ -2408,7 +2469,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -2408,7 +2472,7 @@
              char *p, *p0, *pend;
              const char *s;
              /* Input: DL: 0 = current drive, 1: A: */
@@ -129,7 +137,7 @@ index e99b219..ecdabc1 100644
                *(unsigned short*)&regs.rax = 0xf;  /* Invalid drive specified. */
                goto error_on_21;
              }
-@@ -2418,7 +2479,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -2418,7 +2482,7 @@
              for (; *s != '\0' && p != pend; ++s, ++p) {
                *p = *s;
              }
@@ -138,7 +146,7 @@ index e99b219..ecdabc1 100644
              *p = '\0';  /* Silently truncate to 64 bytes. */
              if (DEBUG) fprintf(stderr, "debug: get current directory on drive %c: (%s)\n", dir_state->drive, p0);
              *(unsigned short*)&regs.rax = 0x100;  /* DOSBox 0.74-4 also does this. */
-@@ -2512,6 +2573,22 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -2512,6 +2576,22 @@
                if (close(fd) != 0) goto error_from_linux;
              }
              *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
@@ -161,7 +169,7 @@ index e99b219..ecdabc1 100644
            } else if (ah == 0x45) {  /* Duplicate handle (dup()). */
              const int fd = get_linux_fd(*(unsigned short*)&regs.rbx, &kvm_fds);
              int fd2;
-@@ -3092,7 +3169,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -3092,7 +3172,7 @@
                char * const args = al == 0 ?  (char*)mem + (((unsigned short*)params)[2] << 4) + ((unsigned short*)params)[1] + 1  /* (args - 1) is Pascal string with terminating '\r'. */
                                  : psp ? psp + 0x81 : NULL;
                const unsigned char args_size = args ? (unsigned char)args[-1] : 0;
@@ -170,7 +178,7 @@ index e99b219..ecdabc1 100644
                const char is_args_ok = is_args_normal || (args && args_size == '\n' && args[0] == '\n' && args[1] == '.');  /* Power C 2.2.0 compiler pc.exe. Copy all 128 bytes to new PSP. */
                const char is_dos_filename_high = sregs.ds.selector + (*(unsigned short*)&regs.rdx >> 4) >= PSP_PARA;  /* So that dos_filename won't overlap new_env below. */
                char *new_env;
-@@ -3121,6 +3198,16 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -3121,6 +3201,16 @@
                 * file). However, kvikdos is not smart enough for that, so it
                 * just does an exec() and forgets about the parent process.
                 */
@@ -187,7 +195,7 @@ index e99b219..ecdabc1 100644
                if ((reason = should_skip_exec_program(dos_filename, is_args_normal ? args : NULL, env, &env_end, had_get_first_mcb)) > 0) {
                  fprintf(stderr, "fatal: unsupported program to load: al:%02x reason=%d program=(%s) args=(%s)\n", al, reason, dos_filename, is_args_normal ? args : NULL);
                  goto fatal_int;
-@@ -3157,10 +3244,14 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+@@ -3157,10 +3247,14 @@
                  exit(252);
                }
                goto do_exec;

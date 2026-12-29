@@ -22,7 +22,9 @@ Esc stops the model, Ctrl-C the program it started. PgUp looks back. The full tr
 
 Only one model runs at a time. `config/models.toml` names the profiles, each a saved Strata preset; add a section to add a model. The agent may ask to
 switch (`use_model`); you confirm, unless `switch = "auto"`. A switch is refused while another workspace is using the model or ComfyUI is running.
-The standing instructions for the agent are in `config/ai-prompt.md`.
+The relay talks to an OpenAI-style server (`/v1/chat/completions`, with tool calls). It recognises the running model by `GET /health`, which must
+report `model` and `max_context` as Strata does; with another server you need a small adapter for that, and your own `start` and `stop` commands.
+`./anachron exam NAME` tests a profile on four jobs. The standing instructions for the agent are in `config/ai-prompt.md`.
 
 ## When things go wrong
 

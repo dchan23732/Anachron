@@ -2,6 +2,9 @@
  * kvikdos.c: a very fast DOS emulator for Linux
  * by pts@fazekas.hu at 2022-04-20
  *
+ * Changed for Anachron on 2026-12-29: nested programs, --cwd, child exit codes and
+ * more. The list is in ANACHRON.md, the license in COPYING.
+ *
  * This is free software, GNU GPL >=2.0. There is NO WARRANTY. Use at your risk.
  *
  * TODO(pts): Add filename mapping exceptions, e.g. `a86 long-filename.8 long-filename.obj' should just work, showing `LONG-FIL.8' to DOS.

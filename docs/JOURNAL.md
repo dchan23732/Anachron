@@ -50,3 +50,9 @@ Decisions and dead ends, newest last.
 - First real job, done by the helper inside the machine in five and a half minutes: ASH now tries `.ASH` before `.BAT`. Twelve checks it could not see passed.
 - Building ASH alone compiles `LIB` with ASH's options: works, but is not the same program. Build `LIB` first.
 - Open: a COMMAND.COM started by ASH has little environment space (`SETENV.BAT` fails in it).
+
+## Ready to share (2026-12-29)
+
+- License files, notices and a contributor guide. The licenses are also on the disk image, `C:\ANACHRON\LICENSE.TXT`.
+- A fresh clone builds the same image as the working copy, byte for byte; so do the tags M0, M1 and M1-agent, compared with their backups.
+- `./anachron release TAG` packs ready-made images. They were started with the command in their README, without KVM.
