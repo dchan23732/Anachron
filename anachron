@@ -3,7 +3,7 @@
 cd "$(dirname "$0")" || exit 1
 c=$1; [ $# -gt 0 ] && shift
 case "$c" in
-  build) python3 tools/dosmake.py "$@" && python3 tools/mkimage.py ;;
+  build) python3 tools/dosmake.py "$@" && python3 tools/heart.py && python3 tools/mkimage.py ;;
   test) for t in tests/test_*.py; do python3 "$t" "$@" || exit 1; done ;;
   run)
     d=build/anachron.img; snap=on

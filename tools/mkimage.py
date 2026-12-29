@@ -19,7 +19,7 @@ SIZE = {"W": WORK * CYL - SPT, "A": SLOT * CYL - SPT, "B": SLOT * CYL - SPT}
 TOTAL = (1 + WORK + 2 * SLOT) * CYL
 EPOCH = "599616000"     # fixed timestamps (1989-01-01) keep images reproducible
 
-CONFIG = "FILES=40\r\nBUFFERS=20\r\nLASTDRIVE=Z\r\nINSTALL=C:\\DOS\\SHARE.EXE\r\nSHELL=C:\\COMMAND.COM C:\\ /E:1024 /P\r\n"
+CONFIG = "DEVICE=C:\\ANACHRON\\HEART.SYS\r\nFILES=40\r\nBUFFERS=20\r\nLASTDRIVE=Z\r\nINSTALL=C:\\DOS\\SHARE.EXE\r\nSHELL=C:\\COMMAND.COM C:\\ /E:1024 /P\r\n"
 AUTOEXEC = """@ECHO OFF
 CLS
 TYPE C:\\BANNER.TXT
@@ -79,6 +79,7 @@ def system_files():
         if p.parts[-2] not in ("BIOS", "DOS", "COMMAND", "SELECT"): t["DOS/" + p.name] = p.read_bytes()
     for p in sorted(OURS.glob("*/*.*")):
         if p.suffix in (".COM", ".EXE", ".ASH") : t["ANACHRON/" + p.name] = p.read_bytes()
+    t["ANACHRON/HEART.SYS"] = (ROOT / "build/heart/HEART.SYS").read_bytes()
     t["ANACHRON/LICENSE.TXT"] = licenses()
     return t
 
@@ -133,6 +134,7 @@ def source_tree():
     st = B / ".stage"; t = {f"SRC/{p.relative_to(st)}".upper(): p.read_bytes() for p in sorted(st.rglob("*")) if p.is_file()}
     t = {k: v for k, v in t.items() if "/SELECT/" not in k}
     t["SRC/TOOLS/NOSRVBLD.COM"] = (OURS / "UTIL/CLEANRUN.COM").read_bytes()   # that tool reads memory it never set
+    for p in sorted((ROOT / "src/heart").iterdir()): t[f"SRC/HEART/{p.name.upper()}"] = p.read_bytes().replace(b"\n", b"\r\n")
     t["SRC/LICENSE.TXT"] = licenses()
     t["SRC/SETENV.BAT"] = SETENV.replace("\n", "\r\n").encode()
     t["SRC/SETENV.ASH"] = SETENV.replace("@ECHO OFF\n", "").replace("\n", "\r\n").encode()

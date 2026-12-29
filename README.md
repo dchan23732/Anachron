@@ -8,7 +8,7 @@ machine: do not put it on a real computer.
 
 ## Try it
 
-You need Linux on x86-64 with KVM, QEMU 9.2 or newer (`qemu-system-i386`), gcc, mtools and Python 3.12 or newer. No root, no network.
+You need Linux on x86-64 with KVM, QEMU 9.2 or newer (`qemu-system-i386`), gcc and binutils, mtools and Python 3.12 or newer. No root, no network.
 Developed on Arch Linux with QEMU 11.1 and Python 3.14; other versions are untested.
 
     ./anachron build      build DOS and the disk image (about ten seconds)
@@ -32,10 +32,12 @@ Every milestone is a git tag that builds and boots by itself, so you can stay on
 
 | Tag | What it is |
 |---|---|
-| `M0` | DOS 4.0 as released, repaired where the release was damaged, built from source and booting |
-| `M1` | Still DOS, with a new shell, two system slots with automatic fallback, crash reports, and it can rebuild itself from inside |
-| `M1-agent` | M1 with an AI agent that lives inside the machine |
+| [`M0`](../../releases/tag/M0) | DOS 4.0 as released, repaired where the release was damaged, built from source and booting |
+| [`M1`](../../releases/tag/M1) | Still DOS, with a new shell, two system slots with automatic fallback, crash reports, and it can rebuild itself from inside |
+| [`M1-agent`](../../releases/tag/M1-agent) | M1 with an AI agent that lives inside the machine |
 | `main` | Work in progress towards M2, the 32-bit kernel |
+
+**What changed, and when: [CHANGELOG.md](CHANGELOG.md).** It marks every big change and the last version before it, so you can stay on that side of it.
 
 `git checkout main` returns to the newest state. The road ahead is in [docs/PLAN.md](docs/PLAN.md).
 

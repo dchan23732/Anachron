@@ -27,7 +27,7 @@ TOOLS = [
          path=S("full path"), old_text=S("the passage as it is now"), new_text=S("what takes its place")),
     tool("search", "Find text in files, subdirectories included, ignoring case. Gives file, line number and line.", ["text", "path"], text=S("plain text, no wildcards"), path=S(r"for example D:\SRC\DOS\*.ASM")),
     tool("list_files", "List a directory.", ["path"], path=S(r"directory or pattern, for example D:\SRC\*.*")),
-    tool("try_system", "Install IO.SYS, MSDOS.SYS and COMMAND.COM from a directory into the spare slot and restart on them once. The result comes after the restart.", ["directory"], directory=S("holds all three files")),
+    tool("try_system", "Install IO.SYS, MSDOS.SYS, COMMAND.COM and, if it is there, the kernel HEART.SYS from a directory into the spare slot and restart on them once. The result comes after the restart.", ["directory"], directory=S("holds all three files")),
     tool("use_model", "Continue this conversation with another model. Takes minutes, so only for a real change of work. Models: {models}", ["name", "reason"], name=S("model name"), reason=S("one sentence for the user")),
 ]
 MAP = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2011": "-", "\u2026": "...", "\u2022": "\u00b7", "\u00a0": " ", "\u202f": " ",

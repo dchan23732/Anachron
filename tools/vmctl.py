@@ -78,7 +78,7 @@ def quit(d, v=None):
 def changes(a):
     """Compare source files in D:\\SRC with what this workspace started from."""
     import mkimage
-    tree = {k[4:]: v for k, v in mkimage.source_tree().items()}; src = {".ASM", ".C", ".H", ".INC", ".ASH", ".SKL", ".TXT", ".LNK", ""}
+    tree = {k[4:]: v for k, v in mkimage.source_tree().items()}; src = {".ASM", ".C", ".H", ".INC", ".ASH", ".SKL", ".TXT", ".LNK", ".S", ".LD", ".MD", ""}
     def walk(g, rel):
         for e in a.list(f"{g}\\*.*"):
             if e.dir: yield from walk(f"{g}\\{e.name}", rel / e.name)
@@ -87,7 +87,7 @@ def changes(a):
     for g, rel in walk("D:\\SRC", Path(".")):
         old = tree.get(str(rel), b""); new = a.read(g)
         if new == old: continue
-        host = f"src/anachron/{Path(*rel.parts[1:])}" if rel.parts[0] == "ANACHRON" else f"src/dos/{rel}"
+        host = f"src/anachron/{Path(*rel.parts[1:])}" if rel.parts[0] == "ANACHRON" else f"src/heart/{rel.name.lower()}" if rel.parts[0] == "HEART" else f"src/dos/{rel}"
         L = lambda b: b.decode("latin1").replace("\r\n", "\n").splitlines(True)
         print("".join(x if x.endswith("\n") else x + "\n" for x in difflib.unified_diff(L(old), L(new), f"a/{host}" if old else "/dev/null", f"b/{host}")), end="")
 

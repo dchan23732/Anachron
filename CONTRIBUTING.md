@@ -22,5 +22,5 @@ AI-assisted work is welcome: most of this project is. Say so, and test it as you
 
 - DOS sources keep their CR LF line endings and old character sets. Git is told not to touch them; check that your editor does not either.
 - The original 1988 tools build DOS and the guest programs. C is pre-ANSI there: K&R style, 8.3 file names.
-- Builds are reproducible: the same source gives the same image, byte for byte.
+- Builds are reproducible: the same source gives the same image, byte for byte. The kernel is built by your own GCC, so there the version matters too.
 - Workspaces and models are optional. No test needs a graphics card or a model.

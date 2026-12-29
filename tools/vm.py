@@ -17,7 +17,7 @@ class VM:
         self.serial = Path(d) / "serial.log"
         cmd = ["qemu-system-i386", "-M", MACHINE, "-accel", accel, "-cpu", "486" if accel == "tcg" else "pentium", "-m", str(mem),
                "-drive", f"file={image},format={fmt},if=ide,index=0,snapshot={'off' if persist else 'on'}",
-               "-display", "none", "-vga", "std", "-nic", "none", "-rtc", "base=1989-01-02T12:00:00",
+               "-debugcon", f"file:{d}/debug.log", "-display", "none", "-vga", "std", "-nic", "none", "-rtc", "base=1989-01-02T12:00:00",
                *(("-chardev", f"socket,id=com1,path={d}/com1,server=on,wait=off", "-serial", "chardev:com1",
                   "-fw_cfg", "name=opt/anachron/agent,string=1") if agent else ("-serial", f"file:{self.serial}")), "-qmp", f"unix:{d}/qmp,server=on,wait=off", *extra]
         if floppy: cmd += ["-drive", f"file={floppy},format=raw,if=floppy,snapshot=on"]
@@ -38,6 +38,10 @@ class VM:
 
     def mem(self, addr, size):
         p = f"{self.dir.name}/mem"; self.qmp("pmemsave", val=addr, size=size, filename=p); return Path(p).read_bytes()
+
+    def debug(self):
+        """What the guest wrote to QEMU's debug port."""
+        return (Path(self.dir.name) / "debug.log").read_text("latin1")
 
     def screen(self):
         """The 80x25 text screen as a string, read straight from video memory."""

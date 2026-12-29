@@ -1,6 +1,8 @@
 /* EPOCH: look at and change which system slot starts next. State layout: see BOOT\EPOCH2.ASM. */
 #include <dos.h>
 #include <fcntl.h>
+#include <sys\types.h>
+#include <sys\stat.h>
 #include <io.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,24 +48,24 @@ static int store()
 }
 
 /* Replace a file's contents without moving its directory entry or first cluster: the boot code depends on both. */
-static int inplace(dir, name, need)
-char *dir, *name;
+static int inplace(dir, name, dest, need)
+char *dir, *name, *dest;
 int need;
 {
     static char b[8192];
-    char from[80], to[16];
-    unsigned attr;
+    char from[80], to[32];
+    unsigned attr = 0;
     int in, out, n, bad = 0;
 
     sprintf(from, "%s%s%s", dir, dir[strlen(dir) - 1] == '\\' || dir[strlen(dir) - 1] == ':' ? "" : "\\", name);
-    sprintf(to, "E:\\%s", name);
+    sprintf(to, "E:\\%s", dest);
     in = open(from, O_RDONLY | O_BINARY);
     if (in < 0) {
         if (need) fprintf(stderr, "EPOCH: cannot read %s\n", from);
         return !need;
     }
     if (_dos_getfileattr(to, &attr) == 0) _dos_setfileattr(to, 0);
-    out = open(to, O_RDWR | O_BINARY);
+    out = open(to, O_RDWR | O_CREAT | O_BINARY, S_IREAD | S_IWRITE);
     if (out < 0) { fprintf(stderr, "EPOCH: cannot write %s\n", to); close(in); return 0; }
     while ((n = read(in, b, sizeof b)) > 0) if (write(out, b, n) != n) { bad = 1; break; }
     if (n < 0) bad = 1;
@@ -88,6 +90,8 @@ char **argv;
 {
     char *c = argc > 1 ? argv[1] : "STATUS";
     union REGS r;
+    char path[80];
+    int k;
 
     if (!load()) { fputs("EPOCH: the boot state cannot be read. Restart to let Epoch repair it.\n", stderr); return 2; }
     if (!stricmp(c, "STATUS")) {
@@ -114,12 +118,17 @@ char **argv;
         return store() ? 0 : 2;
     }
     if (!stricmp(c, "INSTALL") && argc > 2) {
-        if (!inplace(argv[2], "IO.SYS", 1) || !inplace(argv[2], "MSDOS.SYS", 1) || !inplace(argv[2], "COMMAND.COM", 1)) return 1;
+        if (!inplace(argv[2], "IO.SYS", "IO.SYS", 1) || !inplace(argv[2], "MSDOS.SYS", "MSDOS.SYS", 1) ||
+            !inplace(argv[2], "COMMAND.COM", "COMMAND.COM", 1)) return 1;
+        /* The kernel: a new one if there is one, else the running one, never what an earlier trial left there. */
+        k = argv[2][strlen(argv[2]) - 1];
+        sprintf(path, "%s%sHEART.SYS", argv[2], k == '\\' || k == ':' ? "" : "\\");
+        if (!inplace(access(path, 0) ? "C:\\ANACHRON" : argv[2], "HEART.SYS", "ANACHRON\\HEART.SYS", 0)) return 1;
         r.h.ah = 0x0D; intdos(&r, &r);
         return 0;
     }
     fputs("usage: EPOCH STATUS        show the boot state\n"
-          "       EPOCH INSTALL dir   put dir\\IO.SYS, MSDOS.SYS, COMMAND.COM on the other slot (E:)\n"
+          "       EPOCH INSTALL dir   put dir\\IO.SYS, MSDOS.SYS, COMMAND.COM (and HEART.SYS) on the other slot (E:)\n"
           "       EPOCH TRY           start the other slot once; it reverts unless confirmed\n"
           "       EPOCH OK            confirm the running slot\n"
           "       EPOCH CANCEL        forget a planned trial\n", stderr);
