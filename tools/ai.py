@@ -68,7 +68,8 @@ class Models:
             if self.running()[0] == name: return None
             if (b := self.blocker()): return f"{b} is running and needs the graphics card; close it first"
             p = self.cfg["profiles"][name]; tail = []
-            r = subprocess.Popen([a.format(**{k: str(v) for k, v in p.items()}) for a in self.cfg["start"]] + p.get("args", []), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            r = subprocess.Popen([a.format(**{k: str(v) for k, v in p.items()}) for a in self.cfg["start"]] + p.get("args", []), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                                 env={**os.environ, "STRATA_NO_AUTO_UPDATE": "1"})      # starting a model must not update its engine
             for l in r.stdout:
                 l = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", l).strip()
                 if l: tail = (tail + [l])[-6:]; say(l)

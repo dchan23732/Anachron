@@ -32,11 +32,3 @@ title = "Qwen4 1M"
 model = "qwen4-35b-a3b-ud-q4_k_xl"
 context = 1048576
 use = "one very long conversation"
-
-[profiles.fast]
-preset = "ud-iq4_xs-256k"
-args = ["--context", "128k", "--parallel", "4", "--vision", "off"]
-title = "Qwen4 fast"
-model = "qwen4-35b-a3b-ud-iq4_xs"
-context = 131072
-use = "simple bulk work, four workspaces at once"

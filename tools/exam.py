@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Can a model do this work? Four tests through the real agent, checked from outside with cases the model never sees.
 
-  ./anachron exam PROFILE [chain com bug recall]
+  ./anachron exam PROFILE [chain com bug recall]      chain*8 repeats a test eight times
 
 chain   20 tool calls that depend on each other
 com     a small .COM program in assembly, built and tested by the model
@@ -90,31 +90,31 @@ def check(name, ws, words, msgs):
                 ("installed file is what the source builds", same("D:\\SRC\\CMD\\FIND\\FIND.EXE")), ("rest of the source untouched", abs(len(s.replace("\r", "")) - len((ROOT / "src/dos/CMD/FIND/FIND.ASM").read_text("latin1").replace("\r", ""))) < 1500)]
 
 LIMIT = {"chain": 900, "com": 1200, "bug": 1800, "recall": 900}
-def one(profile, name, first, words, chars, keep):
-    ws = f"exam-{profile}-{name}"; d = vmctl.WORK / ws; shutil.rmtree(d, ignore_errors=True); d.mkdir()
+def one(profile, job, first, words, chars, keep):
+    name = job.split("-")[0]; ws = f"exam-{profile}-{job}"; d = vmctl.WORK / ws; shutil.rmtree(d, ignore_errors=True); d.mkdir()
     for f in ("base.img", "disk.qcow2"): subprocess.run(["cp", "--sparse=always", "--reflink=auto", vmctl.WORK / "exam-base" / f, d / f], check=True)
-    (keep / f"{name}.txt").write_text(tasks(first, chars)[name]); t = time.time()
-    p = subprocess.Popen([sys.executable, ROOT / "tools/ai.py", "-w", ws, "--model", profile, "--task", f"@{keep}/{name}.txt", "--headless"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    (keep / f"{job}.txt").write_text(tasks(first, chars)[name]); t = time.time()
+    p = subprocess.Popen([sys.executable, ROOT / "tools/ai.py", "-w", ws, "--model", profile, "--task", f"@{keep}/{job}.txt", "--headless"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try: out = p.communicate(timeout=LIMIT[name])[0]; late = False
     except subprocess.TimeoutExpired: p.send_signal(2); out = p.communicate(timeout=60)[0]; late = True
     t = time.time() - t; st = json.loads((d / "ai.json").read_text()) if (d / "ai.json").exists() else {"messages": [], "used": 0}
     for f in ("ai.log", "ai.json"):
-        if (d / f).exists(): shutil.copy(d / f, keep / f"{name}.{f}")
+        if (d / f).exists(): shutil.copy(d / f, keep / f"{job}.{f}")
     c = check(name, ws, words, st["messages"]); shutil.rmtree(d)
-    return {"test": name, "passed": all(x[1] for x in c) and not late, "checks": c, "seconds": round(t), "late": late, "steps": sum(m["role"] == "assistant" for m in st["messages"]), "tokens": st["used"], "said": out.strip().splitlines()[-12:]}
+    return {"test": job, "passed": all(x[1] for x in c) and not late, "checks": c, "seconds": round(t), "late": late, "steps": sum(m["role"] == "assistant" for m in st["messages"]), "tokens": st["used"], "said": out.strip().splitlines()[-12:]}
 
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     cfg = tomllib.loads(ai.CONFIG.read_text()); prof = sys.argv[1]
     if prof not in cfg["profiles"]: sys.exit(f"no profile '{prof}'; there are: {', '.join(cfg['profiles'])}")
-    m = ai.Models(cfg); names = sys.argv[2:] or ["chain", "com", "bug", "recall"]; keep = ROOT / "build/exam" / prof; keep.mkdir(parents=True, exist_ok=True)
+    m = ai.Models(cfg); names = [n if k in ("", "1") else f"{n}-{i+1}" for a in sys.argv[2:] or ["chain", "com", "bug", "recall"] for n, _, k in [a.partition("*")] for i in range(int(k or 1))]; keep = ROOT / "build/exam" / prof; keep.mkdir(parents=True, exist_ok=True)
     base = vmctl.WORK / "exam-base"; shutil.rmtree(base, ignore_errors=True); first, words = prepare("exam-base")
     if (e := m.switch(prof, lambda l: print("  ", l, flush=True))): sys.exit(f"model not started: {e}")
     slots = len(m.get("/slots") or [1]); print(f"{prof}: {m.running()[1]}, {slots} request(s) at once", flush=True)
     chars = min(420000, int(cfg["profiles"][prof]["context"] * 1.55)); res = []
-    with cf.ThreadPoolExecutor(min(3, slots)) as ex:
+    with cf.ThreadPoolExecutor(min(4, slots)) as ex:
         for f in cf.as_completed([ex.submit(one, prof, n, first, words, chars, keep) for n in names]):
             r = f.result(); res.append(r); print(f"{'PASS' if r['passed'] else 'FAIL'}  {r['test']:7} {r['seconds']:5}s  {r['steps']:3} steps  {r['tokens']:7} tokens" + "".join(f"\n      {'ok ' if ok else 'BAD'} {w}" for w, ok in r["checks"]) + ("\n      out of time" if r["late"] else ""), flush=True)
-    (keep / "result.json").write_text(json.dumps(res, indent=1)); shutil.rmtree(base); return sum(not r["passed"] for r in res)
+    (keep / f"result-{time.strftime('%m%d-%H%M')}.json").write_text(json.dumps(res, indent=1)); shutil.rmtree(base); return sum(not r["passed"] for r in res)
 
 if __name__ == "__main__": sys.exit(main())
