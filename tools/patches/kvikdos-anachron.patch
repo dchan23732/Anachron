@@ -1,0 +1,204 @@
+diff --git a/kvikdos.c b/kvikdos.c
+index e99b219..ecdabc1 100644
+--- a/kvikdos.c
++++ b/kvikdos.c
+@@ -36,6 +36,7 @@
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
+ #include <sys/stat.h>
++#include <sys/wait.h>
+ #include <termios.h>
+ #include <unistd.h>
+ 
+@@ -156,7 +157,7 @@ static char detect_prog_filename_type(const char *prog_filename) {
+ /* A relatively small struct, no string buffers. */
+ typedef struct DirState {
+   char drive;  /* 'A', 'B', 'C', 'D', ... ('A' + DRIVE_COUNT - 1). */
+-  char current_dir[DRIVE_COUNT][1];  /* Currently mostly unused. */ /*char current_dir[DRIVE_COUNT][128];*/  /* In DOS syntax. Ends with \, unless empty. If current_dir[2] is FOO\BAR\, then it corresponds to C:\FOO\BAR. */
++  char current_dir[DRIVE_COUNT][128];  /* Set by --cwd=. */  /* In DOS syntax. Ends with \, unless empty. If current_dir[2] is FOO\BAR\, then it corresponds to C:\FOO\BAR. */
+   const char *linux_mount_dir[DRIVE_COUNT];  /* Linux directory to which the specific drive has been mounted, with '/' suffix (or empty), or NULL. Owned externally. linux_mount_dir[2] == "/tmp/foo/" maps DOS path C:\MY\FILE.TXT to Linux path /tmp/foo/MY/FILE.TXT .  */
+   char case_mode[DRIVE_COUNT];  /* CASE_MODE_... indicating how letters in DOS filename characters should be converted to Linux (uppercase or lowercase). CASE_MODE_UPPERCASE (0) is the default. We could also call it case_fold. */
+   const char *dos_prog_abs;  /* DOS absolute pathname of the program being run. Externally owned, can be NULL. */
+@@ -537,7 +538,7 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
+       }
+       arg = *argv++;
+      do_env:
+-      { char *p = arg, c;
++      if (arg[0] != '\2') { char *p = arg, c;  /* Anachron: \2 prefix: raw entry from a parent. */
+         for (; (c = *p) != '\0' && c != '='; ++p) {
+           if (c - 'a' + 0U <= 'z' - 'a' + 0U) *p &= ~32;  /* Convert variable name to uppercase. */
+         }
+@@ -656,6 +657,16 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
+     } else if (0 == strncmp(arg, "--mem-mb=", 9)) {
+       arg += 9;
+       goto do_mem_mb;
++    } else if (0 == strncmp(arg, "--cwd=", 6)) {  /* Anachron: --cwd=C:\\FOO\\BAR */
++      char *cd; size_t cn;
++      arg += 6;
++      if ((arg[0] & ~32) - 'A' + 0U >= DRIVE_COUNT || arg[1] != ':' || arg[2] != '\\' || strlen(arg) > 63) {
++        fprintf(stderr, "fatal: bad --cwd: %s\n", arg);
++        exit(1);
++      }
++      cd = cmd_args.dir_state.current_dir[(arg[0] & ~32) - 'A'];
++      strcpy(cd, arg + 3);
++      if ((cn = strlen(cd)) != 0 && cd[cn - 1] != '\\') strcpy(cd + cn, "\\");
+     } else if (0 == strcmp(arg, "--kvm-check")) {
+       is_kvm_check = 1;
+     } else {
+@@ -1597,7 +1608,7 @@ static void get_dos_abspath_r(const char *p, const DirState *dir_state, char *ou
+         if (out_p == out_pend) { out_p = out_buf; goto done; }
+         if (c == '\\' || c == '/') {
+           *out_p++ = '\\';  /* Convert '/' to '\\'. */
+-          for (++p; *p == '\\' || *p == '/'; ++p) {}
++          for (; *p == '\\' || *p == '/'; ++p) {}
+         } else {
+           *out_p++ = (c - 'a' + 0U <= 'z' - 'a' + 0U) ? c & ~32 : c;  /* Convert to uppercase. */
+           /* TODO(pts) Truncate each component to 8.3 characters? */
+@@ -1791,6 +1802,56 @@ static char should_skip_exec_program(char const *dos_filename, const char *args,
+   }
+ }
+ 
++static int last_child_exit = -1;
++
++/* Anachron: runs a child DOS program in a separate kvikdos process.
++ * Returns its exit code, or -1 if the program file does not exist.
++ */
++static int run_child_dos_prog(const char *dos_filename, const char *args, const char *env, const char *env_end, const DirState *dir_state) {
++  static char linux_fn[LINUX_PATH_SIZE], abs_fn[256];
++  static char mounts[DRIVE_COUNT][LINUX_PATH_SIZE + 16], cwds[DRIVE_COUNT][160], drive_arg[16];
++  const char *argv[600];
++  unsigned n = 0, u;
++  int status;
++  pid_t pid;
++  get_linux_filename_r(dos_filename, dir_state, linux_fn, NULL);
++  if (linux_fn[0] == '\0' || access(linux_fn, R_OK) != 0) return -1;
++  get_dos_abspath_r(dos_filename, dir_state, abs_fn, sizeof(abs_fn) - 1);
++  argv[n++] = "kvikdos";
++  for (u = 0; u < DRIVE_COUNT; ++u) {
++    const char *d = dir_state->linux_mount_dir[u];
++    if (d) sprintf(mounts[u], "--mount=%c%c%s", 'A' + u, dir_state->case_mode[u] == CASE_MODE_LOWERCASE ? '-' : ':', d[0] ? d : "./");
++    else sprintf(mounts[u], "--mount=%c0", 'A' + u);
++    argv[n++] = mounts[u];
++    if (d && dir_state->current_dir[u][0]) {
++      sprintf(cwds[u], "--cwd=%c:\\%s", 'A' + u, dir_state->current_dir[u]);
++      argv[n++] = cwds[u];
++    }
++  }
++  sprintf(drive_arg, "--drive=%c:", dir_state->drive);
++  argv[n++] = drive_arg;
++  while (env < env_end && *env != '\0' && n < 590) {
++    const size_t en = strlen(env) + 1;
++    char *raw = malloc(en + 1);
++    if (!raw) { perror("malloc"); exit(252); }
++    raw[0] = '\2'; memcpy(raw + 1, env, en);
++    argv[n++] = "--env"; argv[n++] = raw;  /* Leaked: small and short-lived. */
++    env += en;
++  }
++  argv[n++] = abs_fn;
++  while (*args == ' ') ++args;
++  if (*args) argv[n++] = args;
++  argv[n] = NULL;
++  fflush(stdout); fflush(stderr);
++  if ((pid = fork()) < 0) { perror("fork"); exit(252); }
++  if (pid == 0) {
++    execv("/proc/self/exe", (char**)argv);
++    perror("execv"); _exit(252);
++  }
++  while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
++  return WIFEXITED(status) ? WEXITSTATUS(status) : 252;
++}
++
+ typedef struct TtyState {
+   int tty_in_fd;
+   char is_tty_in_error;
+@@ -2136,7 +2197,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+         /* No attempt is made to deduplicate environment variables by name.
+          * The user should supply unique names.
+          */
+-        env = add_env(env, env_end, *envp0++, 1);
++        { const char *e1 = *envp0++; env = e1[0] == '\2' ? add_env(env, env_end, e1 + 1, 0) : add_env(env, env_end, e1, 1); }
+       }
+       if (do_set_dos_path) {  /* Set %PATH% to the directory of dos_prog_abs. Set once. */
+         size_t size;
+@@ -2408,7 +2469,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+             char *p, *p0, *pend;
+             const char *s;
+             /* Input: DL: 0 = current drive, 1: A: */
+-            if (*(unsigned char*)&regs.rdx != 0) { error_invalid_drive:
++            if (*(unsigned char*)&regs.rdx != 0 && *(unsigned char*)&regs.rdx != dir_state->drive - 'A' + 1) { error_invalid_drive:
+               *(unsigned short*)&regs.rax = 0xf;  /* Invalid drive specified. */
+               goto error_on_21;
+             }
+@@ -2418,7 +2479,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+             for (; *s != '\0' && p != pend; ++s, ++p) {
+               *p = *s;
+             }
+-            if (p != p0 && p[-1] == '/') --p;  /* Remove trailing '/'. */
++            if (p != p0 && (p[-1] == '/' || p[-1] == '\\')) --p;  /* Remove trailing '/'. */
+             *p = '\0';  /* Silently truncate to 64 bytes. */
+             if (DEBUG) fprintf(stderr, "debug: get current directory on drive %c: (%s)\n", dir_state->drive, p0);
+             *(unsigned short*)&regs.rax = 0x100;  /* DOSBox 0.74-4 also does this. */
+@@ -2512,6 +2573,22 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+               if (close(fd) != 0) goto error_from_linux;
+             }
+             *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
++          } else if (ah == 0x46) {  /* Anachron: force duplicate handle (dup2()). */
++            const unsigned short src_h = *(unsigned short*)&regs.rbx, dst_h = *(unsigned short*)&regs.rcx;
++            const int src_fd = get_linux_fd(src_h, &kvm_fds);
++            if (src_fd < 0) goto error_invalid_handle;
++            fflush(stdout); fflush(stderr);
++            if (dst_h < 3) {
++              if (dup2(src_fd, dst_h) < 0) goto error_from_linux;
++            } else if (dst_h >= 5 && dst_h < 20) {
++              int fd3 = ensure_fd_is_at_least(dup(src_fd), 5);
++              if (fd3 < 0) goto error_from_linux;
++              if (mapped_handles[dst_h - 5]) close(mapped_handles[dst_h - 5]);
++              mapped_handles[dst_h - 5] = fd3;
++            } else if (dst_h >= 20) {
++              goto error_invalid_handle;
++            }
++            *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
+           } else if (ah == 0x45) {  /* Duplicate handle (dup()). */
+             const int fd = get_linux_fd(*(unsigned short*)&regs.rbx, &kvm_fds);
+             int fd2;
+@@ -3092,7 +3169,7 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+               char * const args = al == 0 ?  (char*)mem + (((unsigned short*)params)[2] << 4) + ((unsigned short*)params)[1] + 1  /* (args - 1) is Pascal string with terminating '\r'. */
+                                 : psp ? psp + 0x81 : NULL;
+               const unsigned char args_size = args ? (unsigned char)args[-1] : 0;
+-              const char is_args_normal = args && (args_size < 0x7f && args[args_size] == '\0'); /* '\0' for al == 0 when Borland C++ 2.0 compiler bcc.exe is running tlink.exe */
++              const char is_args_normal = args && args_size < 0x7f && (al == 0 || args[args_size] == '\0'); const char args_term = args ? args[args_size] : 0; /* '\0' for al == 0 when Borland C++ 2.0 compiler bcc.exe is running tlink.exe */
+               const char is_args_ok = is_args_normal || (args && args_size == '\n' && args[0] == '\n' && args[1] == '.');  /* Power C 2.2.0 compiler pc.exe. Copy all 128 bytes to new PSP. */
+               const char is_dos_filename_high = sregs.ds.selector + (*(unsigned short*)&regs.rdx >> 4) >= PSP_PARA;  /* So that dos_filename won't overlap new_env below. */
+               char *new_env;
+@@ -3121,6 +3198,16 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+                * file). However, kvikdos is not smart enough for that, so it
+                * just does an exec() and forgets about the parent process.
+                */
++              if (al == 0 && is_args_normal) {  /* Anachron: real nested exec: run child kvikdos, then resume parent. */
++                last_child_exit = run_child_dos_prog(dos_filename, args, env, env_end, dir_state);
++                args[args_size] = args_term;
++                if (last_child_exit < 0) {
++                  *(unsigned short*)&regs.rax = 2;  /* File not found. */
++                  goto error_on_21;
++                }
++                *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
++                goto exec_done;
++              }
+               if ((reason = should_skip_exec_program(dos_filename, is_args_normal ? args : NULL, env, &env_end, had_get_first_mcb)) > 0) {
+                 fprintf(stderr, "fatal: unsupported program to load: al:%02x reason=%d program=(%s) args=(%s)\n", al, reason, dos_filename, is_args_normal ? args : NULL);
+                 goto fatal_int;
+@@ -3157,10 +3244,14 @@ static unsigned char run_dos_prog(struct EmuState *emu, const char *prog_filenam
+                 exit(252);
+               }
+               goto do_exec;
++             exec_done: ;
+             } else {
+               fprintf(stderr, "fatal: unsupported loading of program with al:%02x: %s\n", al, dos_filename);
+               goto fatal_int;
+             }
++          } else if (ah == 0x4d) {  /* Anachron: get exit code of child. */
++            *(unsigned short*)&regs.rax = last_child_exit < 0 ? 0 : last_child_exit & 0xff;
++            *(unsigned short*)&regs.rflags &= ~(1 << 0);
+           } else if (ah == 0x0a) {  /* Buffered keyboard input. */
+            func_0x0a: {
+               char *p = (char*)mem + ((unsigned)sregs.ds.selector << 4) + (*(unsigned short*)&regs.rdx);  /* !! Security: check bounds. */

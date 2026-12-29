@@ -1,0 +1,16 @@
+#!/bin/sh
+# Front door for the project. See README.md.
+cd "$(dirname "$0")" || exit 1
+c=$1; [ $# -gt 0 ] && shift
+case "$c" in
+  build) python3 tools/dosmake.py "$@" && python3 tools/mkimage.py ;;
+  test) for t in tests/test_*.py; do python3 "$t" "$@" || exit 1; done ;;
+  run)
+    d=build/anachron.img; snap=on
+    if [ "$1" = --keep ]; then snap=off; [ -f build/my-disk.img ] || cp "$d" build/my-disk.img; d=build/my-disk.img; fi
+    exec qemu-system-i386 -name Anachron -M pc-i440fx-9.2 -accel kvm -cpu pentium -m 16 -vga std -nic none \
+      -drive file="$d",format=raw,if=ide,snapshot=$snap ;;
+  save|restore|verify) exec python3 tools/milestone.py "$c" "$@" ;;
+  backups) exec python3 tools/milestone.py list ;;
+  *) sed -n '/^    \.\/anachron/p' README.md; exit 1 ;;
+esac
