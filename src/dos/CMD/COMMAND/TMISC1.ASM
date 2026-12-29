@@ -363,6 +363,8 @@ BADCOM:
 
 CERROR:
 	CALL	SETFAIL1			;Anachron: failed built-ins set ERRORLEVEL 1
+	PUBLIC	CERRORQ
+CERRORQ:					;Anachron: message only, not a failure
 	INVOKE	std_eprintf
 	JMP	TCOMMAND
 

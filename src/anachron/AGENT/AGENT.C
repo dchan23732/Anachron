@@ -139,8 +139,8 @@ unsigned n;
     } else {
         prog = getenv("COMSPEC");
         if (!prog) prog = "C:\\COMMAND.COM";
-        if (strlen(cmd) > 122) return -1;
-        strcpy(tail, " /C "); strcat(tail, cmd);
+        if (strlen(cmd) > 112) return -1;
+        strcpy(tail, " /E:1024 /C "); strcat(tail, cmd);
     }
     fflush(stdout);
     s0 = dup(0); s1 = dup(1); s2 = dup(2);

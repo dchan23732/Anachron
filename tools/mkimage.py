@@ -112,7 +112,24 @@ def make(out, work=None):
         f.seek(0); f.write(mbr + st + s2.ljust(8192, b"\0")); f.seek(19 * 512); f.write(st)
     return len(files)
 
+SETENV = """@ECHO OFF
+SET PATH=D:\\SRC\\TOOLS;C:\\DOS;C:\\ANACHRON
+SET LIB=D:\\SRC\\TOOLS\\BLD\\LIB
+SET INCLUDE=D:\\SRC\\TOOLS\\BLD\\INC
+SET INIT=D:\\SRC\\TOOLS
+SET COUNTRY=USA-MS
+SET TMP=D:\\TEMP
+"""
+
+def source_tree():
+    """Everything needed to rebuild the system inside the machine, as D:\\SRC."""
+    st = B / ".stage"; t = {f"SRC/{p.relative_to(st)}".upper(): p.read_bytes() for p in sorted(st.rglob("*")) if p.is_file()}
+    t = {k: v for k, v in t.items() if "/SELECT/" not in k}
+    t["SRC/TOOLS/NOSRVBLD.COM"] = (OURS / "UTIL/CLEANRUN.COM").read_bytes()   # that tool reads memory it never set
+    t["SRC/SETENV.BAT"] = SETENV.replace("\n", "\r\n").encode()
+    return t
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("-o", default=ROOT / "build/anachron.img"); a = ap.parse_args()
-    print(f"{a.o}: {make(a.o)} files per slot")
+    ap.add_argument("-o", default=ROOT / "build/anachron.img"); ap.add_argument("--no-src", action="store_true", help="leave the sources off the work disk"); a = ap.parse_args()
+    print(f"{a.o}: {make(a.o, None if a.no_src else source_tree())} files per slot")

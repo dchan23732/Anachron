@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vm import VM
 
 HOW = ["exit", "ctrl-c", "critical-error", "resident", "crashed", "killed", "timeout"]
-ERR = {2: "file not found", 3: "path not found", 5: "access denied", 15: "invalid drive", 18: "no such file", 200: "command line too long (122 characters at most)",
+ERR = {2: "file not found", 3: "path not found", 5: "access denied", 15: "invalid drive", 18: "no such file", 200: "command line too long (112 characters at most)",
        201: "disk full", 202: "directory list too long; use a narrower pattern", 255: "unknown request"}
 CRC = []
 for i in range(256):

@@ -51,6 +51,7 @@ TRANSPACE	ENDS
 TRANCODE	SEGMENT PUBLIC BYTE
 
 	EXTRN	CERROR:NEAR
+	EXTRN	CERRORQ:NEAR
 	EXTRN	CRLF2:NEAR
 	EXTRN	extend_setup:near	;AN022;
 
@@ -133,8 +134,12 @@ eraerr:
 	pop	dx				;AN022; restore message
 
 	cmp	word ptr extend_buf_ptr,error_no_more_files ;AN022; convert no more files to
-	jnz	cerrorj2			;AN022; 	file not found
+	jnz	era_missing			;AN022; 	file not found
 	mov	Extend_Buf_ptr,error_file_not_found  ;AN000; get message number in control block
+era_missing:
+	cmp	word ptr extend_buf_ptr,error_file_not_found
+	jnz	cerrorj2
+	jmp	CERRORQ 			;Anachron: nothing to delete is not a failure (makefiles rely on it)
 
 cerrorj2:
 	jmp	cerror

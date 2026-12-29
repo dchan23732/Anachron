@@ -6,7 +6,7 @@ hinc	=..\..\H
 extcsw	=-Gs -I..\LIB
 lib	=..\LIB
 
-all:	epoch.exe poweroff.exe crashme.exe divzero.com
+all:	epoch.exe poweroff.exe crashme.exe divzero.com cleanrun.com
 
 epoch.obj: epoch.c
 
@@ -29,3 +29,10 @@ divzero.com: divzero.obj
 	link divzero;
 	exe2bin divzero divzero.com
 	del divzero.exe
+
+cleanrun.obj: cleanrun.asm
+
+cleanrun.com: cleanrun.obj
+	link cleanrun;
+	exe2bin cleanrun cleanrun.com
+	del cleanrun.exe
