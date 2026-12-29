@@ -1,4 +1,4 @@
-/* Heart, step 1: start, look around, and hand the processor back to DOS. */
+/* Heart: start, look around, and go on with DOS as a guest. */
 #include "heart.h"
 
 extern char _start[], _edata[], _end[];
@@ -43,6 +43,9 @@ u32 kmain(struct boot *b)
     __asm__ volatile("movl %%cr0, %0" : "=r"(cr0));
     logf("Heart: 32-bit, cr0 %X, %u KB above 1 MB, loader at %X\n", cr0, b->ext_kb, b->stub);
     plant(b);
-    logf("Heart: back to DOS\n");
-    return 0;
+    if (b->ext_kb < 64 + RESERVED / 1024) { logf("Heart: too little memory\n"); return 4; }
+    paging_init(b->ext_kb);
+    logf("Heart: DOS is now a guest\n");
+    guest_start(b);
+    return 3;
 }

@@ -25,6 +25,7 @@ extern void scr_restore(void);
 extern void scr_back(int lines);        /* look back; negative = towards the end */
 extern int  keyhit(void);
 extern int  getkey(void);
+extern int  signal_key(void);
 extern int  input(char *buf, int max);  /* the line at the bottom; 0 = Esc on an empty line */
 extern int  yes(char *question);
 

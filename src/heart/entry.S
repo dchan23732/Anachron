@@ -60,16 +60,55 @@ trap_table:
         .balign 16
         NOERR   \n
         .endr
+        .irp    n, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15       /* hardware interrupts: vectors 50h to 5Fh */
+        .balign 16
+        NOERR   (0x50 + \n)
+        .endr
 
 common: pushal
+        movl    $0x10, %eax             /* coming from the guest, the data segments are not ours */
+        movw    %ax, %ds
+        movw    %ax, %es
+        cld
         pushl   %esp
         call    trap
         addl    $4, %esp
+trap_exit:
         popal
         addl    $8, %esp
         iret
 
+        .globl  enter_guest
+enter_guest:
+        movl    4(%esp), %esp
+        jmp     trap_exit
+
+        .globl  load_tables
+load_tables:
+        lgdt    gdtr
+        ljmp    $0x08, $1f
+1:      movl    $0x10, %eax
+        movw    %ax, %ds
+        movw    %ax, %es
+        movw    %ax, %ss
+        movl    $0x28, %eax
+        ltr     %ax
+        ret
+
+        .data
+        .balign 8
+        .globl  gdt
+gdt:    .long   0, 0
+        .long   0x0000FFFF, 0x00CF9A00  /* 08 code, all memory */
+        .long   0x0000FFFF, 0x00CF9200  /* 10 data */
+        .long   0, 0
+        .long   0, 0
+        .long   0, 0                    /* 28 task state, filled in by guest_start */
+gdtr:   .word   gdtr - gdt - 1
+        .long   gdt
+
         .bss
         .balign 16
+        .globl  stack_top
         .skip   8192
 stack_top:

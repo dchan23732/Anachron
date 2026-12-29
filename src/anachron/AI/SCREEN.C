@@ -176,14 +176,38 @@ int n;
 }
 
 /* ---- keys ---- */
-int keyhit() { return _bios_keybrd(_KEYBRD_READY) != 0; }
+static int ahead[64], nahead;           /* typed while the agent was busy, kept for the next line */
+
+static int ready() { return _bios_keybrd(_KEYBRD_READY) != 0; }
+int keyhit() { return nahead || ready(); }
+
+static int readkey()
+{
+    unsigned k;
+    while (!ready()) { union REGS r; int86(0x28, &r, &r); halt(); }
+    k = _bios_keybrd(_KEYBRD_READ);
+    return (k & 0xFF) && (k & 0xFF) != 0xE0 ? k & 0xFF : K(k >> 8);
+}
 
 int getkey()
 {
-    unsigned k;
-    while (!keyhit()) { union REGS r; int86(0x28, &r, &r); halt(); }
-    k = _bios_keybrd(_KEYBRD_READ);
-    return (k & 0xFF) && (k & 0xFF) != 0xE0 ? k & 0xFF : K(k >> 8);
+    int i, k;
+    if (!nahead) return readkey();
+    k = ahead[0]; nahead--;
+    for (i = 0; i < nahead; i++) ahead[i] = ahead[i + 1];
+    return k;
+}
+
+/* While busy: the next key that means something now (Esc, Ctrl-C, PgUp, PgDn), or 0. Others wait for the next line. */
+int signal_key()
+{
+    int k;
+    while (ready()) {
+        k = readkey();
+        if (k == 27 || k == 3 || k == K(73) || k == K(81)) return k;
+        if (nahead < 64) ahead[nahead++] = k;
+    }
+    return 0;
 }
 
 static char hist[1024];                 /* earlier lines, one after another */

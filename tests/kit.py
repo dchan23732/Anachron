@@ -20,7 +20,12 @@ def booted(**kw):
 
 @contextlib.contextmanager
 def agent_vm(**kw):
-    with VM(kw.pop("image", IMG), agent=True, **kw) as v: yield Agent(v)
+    with VM(kw.pop("image", IMG), agent=True, **kw) as v:
+        try: yield Agent(v)
+        finally:        # instructions the kernel did not know, from all tests together
+            odd = [l for l in v.debug().splitlines() if "guest fault" in l]
+            if odd:
+                with open(ROOT / "build/heart/odd.log", "a") as f: f.write("\n".join(odd) + "\n")
 
 def main():
     want = sys.argv[1:]; todo = [t for t in TESTS if not want or t.__name__ in want]; t0 = time.time(); bad = 0

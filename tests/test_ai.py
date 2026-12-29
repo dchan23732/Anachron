@@ -119,6 +119,10 @@ def person_at_the_keyboard():
         e.type("/shell\n"); screen(r, "EXIT returns"); e.type("echo in the shell\nexit\n"); screen(r, "(running)"); e.type("/ask on\n"); screen(r, "Every step")
         e.type('PLAN [{"calls":[["run",{"command":"echo no >d:\\\\no.txt"}]]}]\n'); screen(r, "Do this?"); e.type("n"); wait(lambda: any("user stopped" in str(m["content"]) for m in r.msgs), 8, "the refusal")
 @test
+def typing_ahead_loses_nothing():
+    with session(headless=False, load=False) as r:
+        e = Eyes(r); screen(r, "I live in this machine"); e.type('PLAN [{"text":"' + "word " * 6 + '","slow":0.4}]\n'); screen(r, "word word"); e.type("typed too early\n"); screen(r, "You said: typed too early")
+@test
 def undo_puts_machine_and_conversation_back():
     with session(headless=False, load=False) as r:
         e = Eyes(r); screen(r, "I live in this machine"); e.type("first\n"); screen(r, "You said: first"); wait(lambda: r.state.get("rest"), 5)

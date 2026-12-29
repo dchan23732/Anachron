@@ -97,7 +97,7 @@ unsigned len;
         }
         while (frame(op == 'E' ? 36 : 90)) if (rx[1] == (unsigned char)seq) return rx[2];
         if (tries == 1) scr_line("The host does not answer. Still trying; Esc gives up.", C_ERR);
-        if (keyhit() && getkey() == 27) return 255;
+        if (signal_key() == 27) return 255;
     }
 }
 
@@ -128,13 +128,13 @@ int quiet;
     static int turn;
     long far *ticks = (long far *)MK_FP(0x40, 0x6C);
     long t0 = *ticks;
+    int k;
 
     if (!quiet) ncalls = 0;             /* a model switch happens in the middle of the calls */
     strcpy(now, quiet ? "summarising" : "reading");
     for (;;) {
         if (ask('E', 0)) return 0;
-        while (keyhit()) {
-            int k = getkey();
+        while ((k = signal_key()) != 0) {
             if (k == 27 || k == 3) { ask('S', 0); ok = 0; strcpy(now, "stopping"); d[0] = '-'; }
             else if (k == K(73)) scr_back(20);
             else if (k == K(81)) scr_back(-20);
@@ -220,7 +220,7 @@ static void work()
         if (!listen(0)) break;
         if (!ncalls) { end = ""; break; }
         for (i = 0; i < ncalls; i++) {
-            if (!stop && keyhit() && getkey() == 27) stop = 1;
+            if (!stop && signal_key() == 27) stop = 1;
             sprintf(b, "%s%s: %s", "\020 ", calls[i].name, calls[i].what);
             if (strlen(b) > 78) strcpy(b + 75, "...");
             scr_line(b, C_TOOL);

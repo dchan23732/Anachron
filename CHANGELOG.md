@@ -5,10 +5,13 @@ Each tag can be [downloaded ready to run](../../releases) or built: `git checkou
 
 ## In progress: M2, "New heart"
 
-**Big change ahead: a 32-bit kernel takes over the machine and DOS becomes its guest.** To stay with DOS in charge, use `M1-agent` or `M1`.
+**Big change: a 32-bit kernel has the machine, and DOS is its guest** (from `m2-step2` on). To stay with DOS in charge, use `M1-agent` or `M1`.
 Design and progress: [docs/M2.md](docs/M2.md).
 
-- `m2-step1`: the kernel, Heart, is loaded at start, runs in 32-bit mode and hands the machine back. DOS is still in charge. Hold Ctrl at start to leave it out.
+- `m2-step2`: DOS, the BIOS and all programs run inside the kernel, in virtual 8086 mode. Hold Ctrl at start for DOS without it.
+  RAM disks above 1 MB (`RAMDRIVE /E`) work and stay out of the kernel. Do not load `EMM386` together with the kernel.
+- The agent no longer loses letters typed while it is busy.
+- `m2-step1`: the kernel, Heart, is loaded at start, runs in 32-bit mode and hands the machine back. DOS is still in charge.
 - ASH tries `.ASH` before `.BAT` when a name is typed without its extension.
 
 ## M1-agent (2026-12-29)

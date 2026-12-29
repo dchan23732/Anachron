@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Tests for Heart, the 32-bit kernel."""
-import os, struct, sys, tempfile
+import os, struct, sys, tempfile, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 from kit import test, main, agent_vm, booted, has, eq, IMG
 import heart, mkimage; from vm import VM
-TCC = Path(os.environ.get("TCC", ROOT / "third_party/tinycc/i386-tcc")); OK = "Heart: back to DOS\n"
+TCC = Path(os.environ.get("TCC", ROOT / "third_party/tinycc/i386-tcc")); OK = "Heart: DOS is now a guest\n"
 
 def image(t, config=None, kernel=None):
     """An image with another CONFIG.SYS line or kernel in both slots."""
@@ -19,6 +19,65 @@ def image(t, config=None, kernel=None):
 def runs(**kw):
     with booted(**kw) as v:
         has(v.debug(), "32-bit, cr0", OK); eq(heart.log(v.mem), v.debug()); has(v.run("ver"), "4.00")
+def flags_com():
+    import subprocess
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(["gcc", "-m32", "-c", "-o", f"{t}/f.o", ROOT / "tests/flags.S"], check=True)
+        subprocess.run(["ld", "-m", "elf_i386", "-Ttext=0x100", "--oformat=binary", "--no-warn-rwx-segments", "-o", f"{t}/f.com", f"{t}/f.o"], check=True)
+        return (Path(t) / "f.com").read_bytes()
+def same_as_plain_dos(accel):
+    got = []
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as t:
+        plain = image(t); [mkimage.mt(plain, v, "mdel", "::/ANACHRON/HEART.SYS") for v in "AB"]
+        for p in (plain, IMG):
+            with agent_vm(image=p, accel=accel) as a:
+                a.write("D:\\F.COM", flags_com()); r = a.run("d:\\f", 10); eq((r.code, r.how), (0, "exit")); has(r.output, "END"); got.append(r.output)
+    eq(got[1], got[0])
+@test
+def processor_behaves_as_without_kernel_kvm(): same_as_plain_dos("kvm")
+@test
+def processor_behaves_as_without_kernel_tcg(): same_as_plain_dos("tcg")
+@test
+def dos_really_is_a_guest():
+    with agent_vm() as a:
+        seen = [a.vm.qmp("human-monitor-command", **{"command-line": "info registers"}) for _ in range(20)]
+        assert all("CR0=8" in s for s in seen) and any("EFL=0002" in s for s in seen) and not any("CPL=0" in s and "CS =00" not in s for s in seen), seen[0]
+@test
+def work_typing_and_timer_at_once():
+    with agent_vm() as a:
+        import threading; stop = threading.Event(); t0 = a.vm.mem(0x46C, 4)
+        def keys():
+            while not stop.is_set(): a.vm.qmp("send-key", keys=[{"type": "qcode", "data": "shift"}], **{"hold-time": 5}); time.sleep(0.01)
+        k = threading.Thread(target=keys); k.start()
+        try:
+            for _ in range(3): eq(a.run("chkdsk c:").code, 0); eq(a.script("copy c:\\dos\\chkdsk.com d:\\temp\\x.com >nul\nfc /b c:\\dos\\chkdsk.com d:\\temp\\x.com >nul").code, 0)
+        finally: stop.set(); k.join()
+        assert a.vm.mem(0x46C, 4) != t0
+def ramdisk(accel):
+    """A RAM disk above 1 MB: every copy goes through the kernel, and must stay out of the kernel's own memory."""
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as t:
+        p = image(t); f = Path(t) / "c"; f.write_bytes(mkimage.CONFIG.replace("FILES=40", "DEVICE=C:\\DOS\\RAMDRIVE.SYS 4096 /E\r\nFILES=40").encode())
+        for v in "AB": mkimage.mt(p, v, "mcopy", "-o", f, "::/CONFIG.SYS")
+        with agent_vm(image=p, accel=accel) as a:
+            data = os.urandom(200000); a.write("F:\\X.BIN", data); assert a.read("F:\\X.BIN") == data
+            r = a.script("copy /b f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin f:\\y.bin >nul\ncopy /b f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin+f:\\x.bin f:\\z.bin >nul\nfc /b f:\\y.bin f:\\z.bin", timeout=40); has(r.output, "no differences")
+            eq(a.run("chkdsk f:").code, 0); eq(a.run("ver").code, 0); assert "guest fault" not in a.vm.debug()
+def copy_com(src, dst):
+    """A .COM that asks INT 15h to copy 512 words and ends with the BIOS's answer (0 = done)."""
+    d = lambda x: b"\xff\xff" + (x & 0xFFFFFF).to_bytes(3, "little") + b"\x93\x00" + bytes([x >> 24])
+    code = bytes.fromhex("be2001b90002b487cd15" "88e0b44ccd21"); return code.ljust(32, b"\x90") + bytes(16) + d(src) + d(dst) + bytes(16)
+@test
+def ramdisk_above_1mb_kvm(): ramdisk("kvm")
+@test
+def ramdisk_above_1mb_tcg(): ramdisk("tcg")
+@test
+def bios_copies_cannot_reach_the_kernel():
+    with agent_vm() as a:
+        k = a.vm.mem(0x110000, 4096); real = a.vm.mem(0x210000, 1024)
+        a.write("D:\\C.COM", copy_com(0xF0000, 0x110000)); eq(a.run("d:\\c").code, 0)          # the guest's 110000h is behind the kernel
+        eq(a.vm.mem(0x110000, 4096), k); eq(a.vm.mem(0x210000, 1024), a.vm.mem(0xF0000, 1024)); assert real != a.vm.mem(0x210000, 1024)
+        for x in (0xF00000, 0xFFFFF000, 0xF10000): a.write("D:\\C.COM", copy_com(0xF0000, x)); eq(a.run("d:\\c").code, 2)
+        eq(a.vm.mem(0x110000, 4096), k)
 @test
 def kernel_runs_and_dos_goes_on_kvm(): runs()
 @test

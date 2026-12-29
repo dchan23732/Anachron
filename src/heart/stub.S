@@ -2,7 +2,8 @@
  * HEART.SYS: a DOS device driver that brings the 32-bit kernel in.
  *
  * DOS loads this file below 640 KB and calls it once to initialise. It copies the kernel (kernel.bin, appended here) above
- * 1 MB, switches the processor to 32-bit protected mode, calls the kernel, and comes back. Hold Ctrl at start for plain DOS.
+ * 1 MB, switches the processor to 32-bit protected mode and calls the kernel. The kernel goes on at "guest" below, in virtual
+ * 8086 mode, and keeps the machine. Only if it cannot start does it return, to real mode. Hold Ctrl at start for plain DOS.
  */
         .code16
         .set    KERNEL, 0x110000
@@ -69,7 +70,7 @@ init:   movw    $0x0100, %es:3(%bx)     /* done */
         movb    $0x88, %ah
         int     $0x15
         jc      2f
-        cmpw    $1024, %ax
+        cmpw    $2048, %ax
         jae     3f
 2:      movw    $m_mem, %si
         jmp     print
@@ -91,10 +92,13 @@ init:   movw    $0x0100, %es:3(%bx)     /* done */
         movb    %al, gdt16c+4
         movb    %al, gdt16d+4
         movw    %cs, to16+2
+        movw    %cs, b_cs
+        movw    %ss, b_ss
         movw    %ss, save_ss
         movw    %sp, save_sp
 
         pushf
+        movw    %sp, b_sp
         cli
         sidt    idtr
         inb     $0x92, %al              /* A20 on, and remember how it was */
@@ -129,7 +133,6 @@ pm32:   movl    $DATA32, %eax
         call    *%eax
         popl    %ecx
         popl    %ebp
-        movl    %eax, answer(%ebp)
         ljmpl   $CODE16, $pm16
 
         .code16
@@ -156,10 +159,12 @@ rm16:   movw    %cs, %ax
         andb    $0xFE, %al
         outb    %al, $0x92
         popf
-
         movw    $m_bad, %si
-        cmpl    $0, answer
-        jne     print
+        jmp     print
+
+guest:  movw    %cs, %ax                /* DOS is a guest from here on */
+        movw    %ax, %ds
+        popf
         lesw    request, %bx
         movw    $resident_end, %es:14(%bx)
         movw    $m_ok, %si
@@ -174,7 +179,7 @@ print:  movb    $0x0E, %ah
         jmp     print
 1:      ret
 
-m_ok:   .asciz  "Heart: 32-bit kernel checked.\r\n"
+m_ok:   .asciz  "Heart: DOS runs as a guest of the 32-bit kernel.\r\n"
 m_skip: .asciz  "Heart: not started (Ctrl held).\r\n"
 m_busy: .asciz  "Heart: not started, the processor is already in protected mode.\r\n"
 m_mem:  .asciz  "Heart: not started, too little memory.\r\n"
@@ -197,12 +202,15 @@ save_ss: .word  0
 save_sp: .word  0
 a20:    .byte   0
         .balign 4
-answer: .long   0
 bootinfo:                               /* struct boot */
         .long   kernel_size
 b_ext:  .long   0
 b_stub: .long   0
 b_cmdline: .long 0
+b_cs:   .long   0
+        .long   guest
+b_ss:   .long   0
+b_sp:   .long   0
         .balign 16
         .skip   1024
 stack_top:
