@@ -25,6 +25,7 @@ DATARES 	SEGMENT PUBLIC BYTE	;AC000;
 	EXTRN	EchoFlag:BYTE
 	EXTRN	EXEC_BLOCK:BYTE
 	EXTRN	EXTCOM:BYTE
+	EXTRN	RETCODE:WORD
 	EXTRN	PIPEFLAG:BYTE
 	EXTRN	PIPEPTR:WORD
 	EXTRN	PIPESTR:BYTE
@@ -354,11 +355,42 @@ ENDIF
 BADCOM:
 	PUSH	CS
 	POP	DS
+	MOV	AL,127				;Anachron: 127 = no such command
+	CALL	SETFAIL
 	MOV	DX,OFFSET TRANGROUP:BADNAM_ptr
-
-CERROR:
 	INVOKE	std_eprintf
 	JMP	TCOMMAND
+
+CERROR:
+	CALL	SETFAIL1			;Anachron: failed built-ins set ERRORLEVEL 1
+	INVOKE	std_eprintf
+	JMP	TCOMMAND
+
+;
+; Anachron: record a failure so that ERRORLEVEL and COMMAND /C report it.
+; SETFAIL1 records 1, SETFAIL records AL.  All registers and flags preserved.
+; Successful built-ins leave ERRORLEVEL alone, as they always have.
+;
+	PUBLIC	SETFAIL,SETFAIL1
+SETFAIL1:
+	PUSHF
+	PUSH	AX
+	MOV	AL,1
+	JMP	SHORT SETFAILX
+SETFAIL:
+	PUSHF
+	PUSH	AX
+SETFAILX:
+	XOR	AH,AH
+	PUSH	DS
+	MOV	DS,CS:[RESSEG]
+ASSUME	DS:RESGROUP
+	MOV	[RETCODE],AX
+	POP	DS
+ASSUME	DS:TRANGROUP
+	POP	AX
+	POPF
+	RET
 
 ;
 ; Prescan converts the input buffer into a canonicalized form.	All

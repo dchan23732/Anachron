@@ -433,8 +433,11 @@ BEGIN			PROC NEAR
 ;  $endif				;				       ;AN000;
 $$IF1:
 
+   pushf				; Anachron: carry still tells success from failure
    call Message 			; display message		       ;AN000;
-
+   popf
+   mov	al,0
+   adc	al,0				; Anachron: 1 if SYS failed (was whatever was left in AL)
    mov	ah,exit 			; just set function - RC set by MAIN
    int	21h				; if version is < DOS 2.0 the int 21
 

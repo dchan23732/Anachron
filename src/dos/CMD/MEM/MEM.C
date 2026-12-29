@@ -338,7 +338,7 @@ char     *argv[];                                                               
                                                                                                                                  /* ;an000; */
         DisplayExtendedSummary();       /* display extended memory summary */                                                    /* ;an000; */
                                                                                                                                  /* ;an000; */
-        return;                         /* end of MEM main routine */                                                            /* ;an000; */
+        exit(0);  /* Anachron: "return" from a void main left a random exit code */                                                            /* ;an000; */
                                                                                                                                  /* ;an000; */
         }                                                                                                                        /* ;an000; */
                                                                                                                                  /* ;an000; */

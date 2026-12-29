@@ -1,0 +1,16 @@
+#************************* Anachron's own programs *************************
+
+make	=nmake
+
+all:
+	cd lib
+	$(make)
+	cd ..\boot
+	$(make)
+	cd ..\util
+	$(make)
+	cd ..\agent
+	$(make)
+	cd ..\ash
+	$(make)
+	cd ..

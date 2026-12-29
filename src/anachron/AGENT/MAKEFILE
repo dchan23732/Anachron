@@ -1,0 +1,14 @@
+#**     makefile for the in-guest agent
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+extcsw	=-Gs -I..\LIB
+lib	=..\LIB
+
+all:	agent.exe
+
+agent.obj: agent.c
+
+agent.exe: agent.obj ..\LIB\low.obj ..\LIB\launch.obj
+	link agent+..\LIB\low+..\LIB\launch,agent,nul;

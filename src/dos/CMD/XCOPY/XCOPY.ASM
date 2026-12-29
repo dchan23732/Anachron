@@ -2872,6 +2872,7 @@ CHK_FILE_NOT_FOUND PROC NEAR
 	    MOV     MSG_CLASS,UTILITY_MSG_CLASS ;AN000; message class
 	    MOV     INPUT_FLAG,NO_INPUT ;AN000; no input
 	    CALL    PRINT_STDOUT	;AN000; display message
+	    MOV     ERRORLEVEL, 1	;Anachron: no files were found to copy
 ;	$ENDIF
 $$IF169:
 

@@ -12,13 +12,14 @@ PLAIN = {" ": "spc", "\n": "ret", "-": "minus", "=": "equal", "[": "bracket_left
          "'": "apostrophe", ",": "comma", ".": "dot", "/": "slash", "`": "grave_accent", "\t": "tab", "\x1b": "esc", "\b": "backspace"}
 
 class VM:
-    def __init__(self, image, accel="kvm", mem=16, persist=False, floppy=None, extra=()):
+    def __init__(self, image, accel="kvm", mem=16, persist=False, floppy=None, extra=(), agent=False, fmt="raw"):
         self.dir = tempfile.TemporaryDirectory(prefix="anachron-"); d = self.dir.name
         self.serial = Path(d) / "serial.log"
         cmd = ["qemu-system-i386", "-M", MACHINE, "-accel", accel, "-cpu", "486" if accel == "tcg" else "pentium", "-m", str(mem),
-               "-drive", f"file={image},format=raw,if=ide,index=0,snapshot={'off' if persist else 'on'}",
-               "-display", "none", "-vga", "std", "-nic", "none", "-rtc", "base=1989-01-02T12:00:00", "-no-reboot",
-               "-serial", f"file:{self.serial}", "-qmp", f"unix:{d}/qmp,server=on,wait=off", *extra]
+               "-drive", f"file={image},format={fmt},if=ide,index=0,snapshot={'off' if persist else 'on'}",
+               "-display", "none", "-vga", "std", "-nic", "none", "-rtc", "base=1989-01-02T12:00:00",
+               *(("-chardev", f"socket,id=com1,path={d}/com1,server=on,wait=off", "-serial", "chardev:com1",
+                  "-fw_cfg", "name=opt/anachron/agent,string=1") if agent else ("-serial", f"file:{self.serial}")), "-qmp", f"unix:{d}/qmp,server=on,wait=off", *extra]
         if floppy: cmd += ["-drive", f"file={floppy},format=raw,if=floppy,snapshot=on"]
         self.err = open(Path(d) / "err", "w+"); self.p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=self.err, stderr=self.err)
         for _ in range(100):

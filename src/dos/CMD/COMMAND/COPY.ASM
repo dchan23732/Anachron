@@ -693,6 +693,7 @@ error_on_source:				;AN022; we have a BAD error
 	invoke	set_ext_error_msg		;AN022; set up the error message
 	mov	string_ptr_2,offset trangroup:srcbuf ;AN022; get address of failed string
 	mov	Extend_buf_sub,one_subst	;AN022; put number of subst in control block
+	invoke	setfail1			;Anachron: report the failure
 	invoke	std_Eprintf			;AN022; print it
 	cmp	[srchand],0			;AN022; did we open the file?
 	jz	no_close_src			;AN022; no - don't close
@@ -954,6 +955,7 @@ cleanuperr	proc	near			;AN022;
 	invoke	set_ext_error_msg		;AN022; set up error message
 	mov	string_ptr_2,offset trangroup:destbuf ;AN022; get address of failed string
 	mov	Extend_buf_sub,one_subst	;AN022; put number of subst in control block
+	invoke	setfail1			;Anachron: report the failure
 	invoke	std_eprintf			;AN022; issue the error message
 cleanuperr_cont:				;AN022;
 

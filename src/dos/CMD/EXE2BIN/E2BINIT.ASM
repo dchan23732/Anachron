@@ -197,6 +197,8 @@ MSG_SERVICES <EXE2BIN.CTL>						;AN000;
 ;
 ;*****************************************************************************
 
+Exit_Err db	1				;Anachron: exit code, cleared on success
+
 procedure Main_Init near		;				;AN000;
 
 	ASSUME	DS:NOTHING		; THIS IS WHAT dos GIVES YOU	;AN000;
@@ -219,7 +221,11 @@ procedure Main_Init near		;				;AN000;
 	    call    LOCATE		;Go do the real program 	;AN000;
 ;	$ENDIF								;AN000;
 $$IF1:
-	xor	al,al							;AN000;
+	mov	al,cs:Exit_Err		;Anachron: was always 0
+	cmp	Fatal_Error,Yes
+	jne	E2B_Code
+	mov	al,1
+E2B_Code:
 	Dos_call Exit							;AN000;
 	int	20h			;If other exit fails		;AN000;
 
@@ -932,6 +938,7 @@ STORE:
 	pop	ds
 	ASSUME	DS:NOTHING						;AN000;
 
+	mov	cs:Exit_Err,0		;Anachron: the only way to succeed
 	RET
 
 ;*******************************************************************************

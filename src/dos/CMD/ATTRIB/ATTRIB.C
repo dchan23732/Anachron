@@ -240,7 +240,9 @@ main(line)                                                             /*;AN000;
              Error_exit(ERR_EXTENDED,5,ONEPARM);                       /*;AN000;*/
              break;                                                    /*;AN000;*/
       }                                                                /*;AN000;*/
-   Reset_appendx();                                                    /*;AN000;*/
+   Reset_appendx();
+   exit(0);     /* Anachron: used to fall off the end with a random exit code
+                */                                                     /*;AN000;*/
 
 
 
@@ -420,7 +422,7 @@ Dexit(s)                                                               /*;AN000;
 /* intdos(&inregs,&outregs);        /*terminate*/                      /*;AN003; ;AN000;*/
 
    /* if it didn't work - kill it */
-   exit();                                                             /*;AN000;*/
+   exit(s);                                                            /*;AN000;*/
 }                                                                      /*;AN000;*/
 
 

@@ -151,6 +151,7 @@ BadChDir:
 	MOV	DX,OFFSET TRANGROUP:BADCD_ptr
 
 ChDirErr:
+	invoke	setfail1			;Anachron: report the failure
 	invoke	Std_Eprintf
 	return
 
@@ -190,6 +191,7 @@ BADMDERR:
 MD_other_err:					;AN006;
 	MOV	DX,OFFSET TRANGROUP:BADMKD_ptr
 MkDirErr:
+	invoke	setfail1			;Anachron: report the failure
 	invoke	Std_Eprintf
 	return
 
@@ -272,6 +274,7 @@ BADRDERR:
 	MOV	DX,OFFSET TRANGROUP:BADRMD_ptr
 
 RmDirErr:
+	invoke	setfail1			;Anachron: report the failure
 	invoke	STD_Eprintf
 	return
 

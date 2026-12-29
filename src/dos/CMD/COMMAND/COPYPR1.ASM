@@ -190,6 +190,7 @@ EXISTS:
 ; be set).
 ;
 	MOV	DX,OFFSET TRANGROUP:LOSTERR_ptr ; Tell him he's not going to get it
+	invoke	setfail1			;Anachron: report the failure
 	invoke	std_Eprintf			;AC022;
 	MOV	[NXTADD],0			; Set return
 	INC	[TERMREAD]			; Tell Read to give up
@@ -231,6 +232,7 @@ DEVWRTERR:
 
 PUBLIC COPERR
 COPERR:
+	invoke	setfail1			;Anachron: report the failure
 	INVOKE	std_Eprintf			;AC022;
 
 COPERRP:

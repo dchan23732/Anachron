@@ -289,6 +289,8 @@ n1_buf  db      "["
 n2_buf  db      8 dup(0)                ;buffer for number conversion
 
 errlevel        db      ERRORLEVEL_ZERO ;AN000; Errrorlevel save area
+any_match       db      0               ;Anachron: a line was selected in some file
+any_error       db      0               ;Anachron: some file could not be read
 
 ;----- OPTION FLAGS ----
 ; If a flag is set (0ffh) then the option has been selected, if
@@ -870,6 +872,7 @@ try_again_opt:
 ;---------------------------
 
 prt_line:
+        mov     cs:any_match,TRUE       ;Anachron: this line was selected
         cmp     cs:c_flag,TRUE          ;is count only flag set?
         jne     no_c_flg
         inc     cs:mtch_cntr            ;yes, increment counter
@@ -938,6 +941,7 @@ DoNorm:                                 ;AN000;
         mov     ax,msg_file_not_found   ;AN000; Message for File Not Found
 
 r_error:
+        mov     cs:any_error,TRUE       ;Anachron
         call    prt_find                ;AN005;
         mov     cs:sl_ptr_s,ds          ;AN000; Save segment of subst text
         mov     cx,cs:file_name_buf     ;AN000;
@@ -961,7 +965,7 @@ scan_rest:
         jmp     parser
 
 foo:
-        mov     cs:errlevel,ERRORLEVEL_ZERO ;AN000; Proper code
+        call    set_result              ;Anachron
         call    terminate               ;AN000; reset codepage and terminate
 
 
@@ -969,8 +973,8 @@ foo:
 ;       Clear Counters
 ;--------------------------
 clr_cntrs proc  near
-        mov     byte ptr cs:mtch_cntr,0
-        mov     byte ptr cs:line_cntr,0
+        mov     word ptr cs:mtch_cntr,0 ;Anachron: was BYTE PTR, so counts of 256
+        mov     word ptr cs:line_cntr,0 ; and more leaked into the next file
         ret
 clr_cntrs endp
 
@@ -1221,6 +1225,21 @@ is_prefix       endp
 
 ;
 ;---------------------
+;- Anachron: exit code. 0 = found, 1 = not found, 2 = a file could not be read
+;---------------------
+set_result      proc    near
+        mov     cs:errlevel,ERRORLEVEL_TWO
+        cmp     cs:any_error,TRUE
+        je      sr_done
+        mov     cs:errlevel,ERRORLEVEL_ZERO
+        cmp     cs:any_match,TRUE
+        je      sr_done
+        mov     cs:errlevel,ERRORLEVEL_ONE
+sr_done:
+        ret
+set_result      endp
+
+;---------------------
 ;- Terminate process
 ;---------------------
 terminate       proc    near          ;AN000;
@@ -1463,7 +1482,7 @@ rett:                                                   ;AN000;
         ret                                             ;AN000;
 
 doexit:
-        mov     cs:errlevel,ERRORLEVEL_ZERO;AN000; Proper code
+        call    set_result              ;Anachron
         call    terminate               ;AN000; reset codepage and terminate
 
 parse   endp                                            ;AN000;

@@ -1,0 +1,31 @@
+#**     makefile for small utilities
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+extcsw	=-Gs -I..\LIB
+lib	=..\LIB
+
+all:	epoch.exe poweroff.exe crashme.exe divzero.com
+
+epoch.obj: epoch.c
+
+epoch.exe: epoch.obj
+	link epoch,,nul;
+
+poweroff.obj: poweroff.c
+
+poweroff.exe: poweroff.obj ..\LIB\low.obj
+	link poweroff+..\LIB\low,poweroff,nul;
+
+crashme.obj: crashme.c
+
+crashme.exe: crashme.obj
+	link crashme,,nul;
+
+divzero.obj: divzero.asm
+
+divzero.com: divzero.obj
+	link divzero;
+	exe2bin divzero divzero.com
+	del divzero.exe

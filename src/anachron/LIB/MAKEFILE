@@ -1,0 +1,13 @@
+#**     makefile for shared guest code
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+extcsw	=-Gs -I..\LIB
+lib	=..\LIB
+
+all:	low.obj launch.obj
+
+low.obj: low.asm
+
+launch.obj: launch.c low.h

@@ -135,6 +135,9 @@ $$IF3:
 $$IF2:
 ;	$ENDIF				;				;AN000;
 $$IF1:
+	cmp	Fatal_Error,Yes 	;Anachron: a fatal error must not
+	jne	exitpgm 		; end with exit code 0
+	mov	ExitStatus,0FFh
 exitpgm: mov	 al,ExitStatus		 ;Get Errorlevel		 ;AN000;
 	DOS_Call Exit			;Exit program			;AN000;
 	int	20h			;If other exit fails		;AN000;

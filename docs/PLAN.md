@@ -61,6 +61,20 @@ The model runs on the host (for example Qwen) or in the cloud; its hands live in
 - A host-side watchdog can always reset the VM, whatever the guest has done to itself.
 - A change is accepted only after the full test suite passes on the host, outside the agent's reach.
 
+### Local models
+
+Provided by the user, 2026-12-29. Not yet tested on Anachron work.
+
+| Model | Role | Limits |
+|---|---|---|
+| Qwen 3.8 Flash Next IQ3_S | Main builder: kernel, assembly, debugging, design | Uses almost all the hardware; 20-40 tok/s |
+| Qwen4 35B A3B UD_Q4_K_XL | Fast helper: reading lots of code, testing, logs, docs | 3 parallel requests at 256k context, or 1 at up to 1M |
+
+- Run only one at a time, with ComfyUI closed. Batch work to limit model swaps.
+- Parallel workers each need their own copy of the source tree.
+- Before relying on either: 20 tool calls in a row, a small DOS .COM program, finding a planted bug, recall at long context.
+- Load a model around the end of M1, not before.
+
 ## Compatibility ladder
 
 The aim is as much old software as possible, without ever letting it weaken the kernel. Each kind of program
@@ -164,6 +178,8 @@ Every stage keeps a boot test on the older configuration until we retire it deli
 ## Status
 
 - **M0: done 2026-12-29.** See `docs/JOURNAL.md`.
+
+- **M1: in progress**, started 2026-12-29.
 
 ## Settled with the user (2026-12-29)
 

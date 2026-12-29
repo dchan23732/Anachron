@@ -10,7 +10,7 @@ import argparse, concurrent.futures as cf, os, re, shutil, subprocess, sys, temp
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC, OUT = ROOT / "src/dos", ROOT / "build/dos"
+SRC, OURS, OUT = ROOT / "src/dos", ROOT / "src/anachron", ROOT / "build/dos"
 KVIKDOS, KSRC = ROOT / "build/host/kvikdos", ROOT / "src/kvikdos/kvikdos.c"
 ENV = {"PATH": r"C:\TOOLS", "LIB": r"C:\TOOLS\BLD\LIB", "INCLUDE": r"C:\TOOLS\BLD\INC",
        "INIT": r"C:\TOOLS", "COUNTRY": "USA-MS", "TMP": "H:\\"}
@@ -22,8 +22,8 @@ class BuildError(Exception): pass
 def stage():
     """Copy changed sources to build/dos, converting text to CR/LF."""
     n = 0
-    for p in SRC.rglob("*"):
-        rel = p.relative_to(SRC); q = OUT / rel
+    for p, rel in [(p, p.relative_to(SRC)) for p in SRC.rglob("*")] + [(p, Path("ANACHRON") / p.relative_to(OURS)) for p in OURS.rglob("*")]:
+        q = OUT / rel
         if p.is_dir(): q.mkdir(parents=True, exist_ok=True); continue
         b = p.read_bytes()
         is_text = b"\0" not in b and p.suffix.upper() not in (".EXE", ".COM", ".OBJ", ".LIB")
@@ -172,6 +172,7 @@ def main():
     if not os.access("/dev/kvm", os.R_OK | os.W_OK): sys.exit("/dev/kvm is not accessible; kvikdos needs it")
     print(f"staged {stage()} files")
     def tree(d):
+        d = str(d)
         """Flatten the directory-only makefiles into their original order."""
         mk = (OUT / d / "MAKEFILE").read_text("latin1")
         subs = re.findall(r"^\s+cd\s+(\S+)", mk, re.M)
@@ -182,7 +183,7 @@ def main():
             if s != "..": r += tree(os.path.normpath(os.path.join(d, s)))
         return r
     # SELECT is the original installer: unused by Anachron, damaged in the release, and its COMPRESS step fails here.
-    dirs = [x.upper() for x in a.dirs] or [d for d in tree(".") if d != "SELECT"]; bad = []
+    dirs = [x.upper() for x in a.dirs] or [d for d in tree(".") if d != "SELECT"] + tree("ANACHRON"); bad = []
     # Core directories feed the rest, so they go first in order. CMD, DEV and MEMM pieces are independent of
     # each other, except that MEMM/MEMM links objects from MEMM/EMM.
     serial = [d for d in dirs if d.split("/")[0] not in ("CMD", "DEV")]

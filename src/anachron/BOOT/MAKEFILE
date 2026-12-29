@@ -1,0 +1,21 @@
+#**     makefile for the Epoch boot loader
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+
+all:	epoch1.bin epoch2.bin
+
+epoch1.obj: epoch1.asm
+
+epoch1.bin: epoch1.obj
+	link epoch1;
+	exe2bin epoch1 epoch1.bin
+	del epoch1.exe
+
+epoch2.obj: epoch2.asm
+
+epoch2.bin: epoch2.obj
+	link epoch2;
+	exe2bin epoch2 epoch2.bin
+	del epoch2.exe

@@ -161,7 +161,8 @@ FATALRET2:
 	MOV	WORD PTR CS:[PDB_Exit],AX
 	MOV	AX,WORD PTR OldTerm+2
 	MOV	WORD PTR CS:[PDB_Exit+2],AX
-	MOV	AX,(EXIT SHL 8) 	; Return to lower level
+	MOV	AH,EXIT 		; Return to lower level
+	MOV	AL,BYTE PTR CS:[RETCODE] ;Anachron: with the real exit code (was always 0)
 	INT	int_command
 
 RET_2E:

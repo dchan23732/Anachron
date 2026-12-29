@@ -261,6 +261,12 @@ $$IF2:
 ;	$ENDIF					;				;an000;bgb;AN000;
 $$IF1:
 	mov	al,ExitStatus			;Get Errorlevel 		;an000;bgb;AN000;
+	cmp	Fatal_Error,Yes			;Anachron: any fatal error must
+	jne	Exit_Code_Ok			; give a nonzero exit code
+	or	al,al
+	jnz	Exit_Code_Ok
+	mov	al,0FFh				;same value as Bad_Exit
+Exit_Code_Ok:
 	DOS_Call Exit				;Exit program			;an000;bgb;AN000;
 	int	20h				;If other exit fails		;an000;bgb;AN000;
 Main_Init endp					;				;an000;bgb;AN000;

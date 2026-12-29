@@ -420,9 +420,11 @@ EXEC_ERR:
 	push	cs				;AC000; get resident segment
 	pop	ds				;AC000;     into DS
 ASSUME	DS:RESGROUP				;AN000;
+	MOV	BYTE PTR [RETCODE],127		;Anachron: a command that never ran is a failure
 	MOV	BX,RBADNAM			;AC000; Get message number for Bad command
 	CMP	AX,error_file_not_found
 	JZ	GOTEXECEMES
+	MOV	BYTE PTR [RETCODE],126		;Anachron: found, but could not be started
 	MOV	BX,TOOBIG			;AC000; Get message number for file not found
 	CMP	AX,error_not_enough_memory
 	JZ	GOTEXECEMES
@@ -465,6 +467,15 @@ EXEC_WAIT:
 	pop	ds				;AC000;     into DS
 	MOV	AH,WAITPROCESS			;AC000; Get errorlevel
 	INT	int_command			; Get the return code
+	OR	AL,AL				;Anachron: Ctrl-C and critical error aborts
+	JNZ	EXEC_CODE			; arrive as code 0 with the reason in AH.
+	OR	AH,AH				; Report them as 130 and 131.
+	JZ	EXEC_CODE
+	CMP	AH,3				; 3 = stayed resident, not a failure
+	JAE	EXEC_CODE
+	MOV	AL,129
+	ADD	AL,AH
+EXEC_CODE:
 	MOV	[RETCODE],AX
 ;
 ; We need to test to see if we can reload the transient.  THe external command
