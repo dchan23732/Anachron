@@ -70,8 +70,17 @@ revert: 				;it was started once and never confirmed
 	call	print
 chosen:
 	mov	ds:[STATE+11],al
-	test	byte ptr ds:[0417h],3	;either Shift key held: ask
-	jz	nomenu
+	mov	si,base + offset m_hint
+	call	print
+	mov	bx,ds:[046Ch]		;about a third of a second to press Shift
+hold:	test	byte ptr ds:[0417h],3
+	jnz	menu
+	mov	ax,ds:[046Ch]
+	sub	ax,bx
+	cmp	ax,6
+	jb	hold
+	jmp	short nomenu
+menu:
 	mov	si,base + offset m_menu
 	call	print
 ask:
@@ -267,6 +276,7 @@ m_slot	db	'Epoch: starting slot ',0
 m_try	db	'Epoch: trial start of a new system',13,10,0
 m_rev	db	'Epoch: the trial system was not confirmed; going back',13,10,0
 m_rep	db	'Epoch: boot state was damaged; repaired from the factory copy',13,10,0
+m_hint	db	'Epoch: hold Shift to choose a system',13,10,0
 m_menu	db	'Epoch: press A or B to choose a slot',13,10,0
 m_dead	db	'Epoch: no usable boot state.',0
 m_disk	db	'Epoch: disk error.',0

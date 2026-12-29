@@ -64,7 +64,7 @@ int c;
     outp(COM, c);
 }
 
-/* Next byte, or -1 after about 2 seconds of silence inside a frame. */
+/* Next byte, or -1 after about half a second of silence inside a frame. */
 static int get(forever)
 int forever;
 {
@@ -73,7 +73,7 @@ int forever;
     unsigned n = 0;
 
     while (!(inp(COM + 5) & 1)) {
-        if (!forever && *ticks - t > 36) return -1;
+        if (!forever && *ticks - t > 9) return -1;
         if (forever && ++n > 20000) {           /* idle: let the host CPU rest */
             union REGS r;
             n = 0;
@@ -84,17 +84,23 @@ int forever;
     return inp(COM);
 }
 
+static void resend()                    /* 16 bytes, the size of the port's buffer, at a time */
+{
+    unsigned i;
+    for (i = 0; i < txlen; i++) if (i & 15) outp(COM, tx[i]); else put(tx[i]);
+}
+
 static void send(kind, seq, op, len)
 int kind, seq, op;
 unsigned len;
 {
-    unsigned c, i;
+    unsigned c;
 
     tx[0] = 1; tx[1] = kind; tx[2] = seq; tx[3] = op; tx[4] = len; tx[5] = len >> 8;
     c = crc(tx + 1, len + 5);
     tx[len + 6] = c; tx[len + 7] = c >> 8;
     txlen = len + 8;
-    for (i = 0; i < txlen; i++) put(tx[i]);
+    resend();
 }
 
 /* QEMU's configuration channel: was this machine started for an agent? */
@@ -152,6 +158,11 @@ unsigned n;
 
     dup2(s0, 0); dup2(s1, 1); dup2(s2, 2);
     close(s0); close(s1); close(s2);
+    if (!(flags & F_KEYS)) {            /* a Ctrl-C meant for that program must not hit the next one */
+        *(unsigned far *)MK_FP(0x40, 0x1A) = *(unsigned far *)MK_FP(0x40, 0x1C);
+        r.x.ax = 0x0C00; intdos(&r, &r);
+        *(char far *)MK_FP(0x40, 0x71) = 0;
+    }
     r.h.ah = 0x0F;                      /* back to text mode if it was left in graphics */
     int86(0x10, &r, &r);
     mode = r.h.al;
@@ -272,6 +283,7 @@ char **argv;
     outp(COM + 1, 0);                           /* no interrupts: this program polls */
     outp(COM + 3, 0x80); outp(COM, 1); outp(COM + 1, 0);        /* 115200 */
     outp(COM + 3, 3); outp(COM + 2, 7); outp(COM + 4, 3);
+    inp(COM);                                   /* QEMU resumes delivery after a buffer reset only when it is read */
     puts("Agent link open on COM1.");
     fflush(stdout);
 
@@ -285,7 +297,7 @@ char **argv;
         for (n = 0; n < len + 2; n++) { if ((c = get(0)) < 0) break; rx[5 + n] = c; }
         if (n < len + 2) continue;
         if (crc(rx, len + 5) != (rx[len + 5] | (unsigned)rx[len + 6] << 8)) continue;
-        if (seq == last) { for (n = 0; n < txlen; n++) put(tx[n]); continue; }
+        if (seq == last) { resend(); continue; }
         last = seq;
         if (op == 'X') send('A', seq, 0, 0);
         c = serve(op, rx + 5, len, &n);

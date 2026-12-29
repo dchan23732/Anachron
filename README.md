@@ -9,6 +9,9 @@ system that runs only in QEMU, with an AI agent inside that helps build it. Plan
     ./anachron test       run the tests
     ./anachron backups    list milestone backups
 
+    ./anachron selfbuild  rebuild the system inside itself and compare with the Linux build
+    ./anachron vm         workspaces for an agent (or you): see docs/AGENT.md
+
 Restore a milestone into a new folder (never overwrites): `./anachron restore M0 ~/Anachron-M0`
 
 Needs: QEMU, KVM, gcc, mtools, Python 3, gdb. No root, no network.

@@ -13,7 +13,7 @@ def go(cmds):
     with VM(ROOT / "build/anachron.img", agent=True) as v:
         a = Agent(v)
         for c in cmds:
-            try: r = a.run(c, timeout=4)
+            try: r = a.run(c, timeout=2)
             except GuestError as e: out.append((c, str(e), "", "")); continue
             except LinkDown as e: out.append((c, "STUCK", "", " ".join(str(e).split())[-60:])); a.reset(); continue
             out.append((c, r.code, r.how, " ".join(r.output.split())[-60:]))

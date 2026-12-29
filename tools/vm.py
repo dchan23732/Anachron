@@ -54,7 +54,7 @@ class VM:
         while time.time() < end:
             s = self.screen()
             if (text(s) if callable(text) else text in s): return s
-            time.sleep(0.1)
+            time.sleep(0.03)
         raise TimeoutError(f"waited {timeout}s for {text!r}; screen was:\n{self.screen()}")
 
     def run(self, command, timeout=20):

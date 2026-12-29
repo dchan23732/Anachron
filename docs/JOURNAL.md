@@ -15,3 +15,17 @@ Decisions and dead ends, newest last.
 - The widely reported "boot stack too small" bug does not bite on QEMU's SeaBIOS: about 41 of 128 bytes are used. Not patched.
   The test `boot_stack_has_margin` fails if use ever passes half.
 - Volumes over 32 MB need SHARE, loaded with INSTALL= in CONFIG.SYS.
+
+## M1: Reflexes (2026-12-29)
+
+- **Correction to M0:** the boot loader's stack was not safe. 48 boots used 42 to 74 of its 128 bytes, depending on interrupts. It is 384 bytes now.
+- Slots: DOS takes the first FAT partition as C:, so Epoch swaps systems by rewriting partition entries. The other slot is linked in as E:.
+  Epoch marks a trial as started *before* starting it, so any failure falls back at the next reset. The state sector has a factory copy.
+- The agent (AGENT.EXE) polls COM1. A crashed or hung program is ended from an interrupt handler; if DOS is busy, at its next DOS call.
+  The host stops hangs with Ctrl-C, then NMI, which works even with interrupts off.
+- QEMU's serial port stalls after its buffer is reset until the guest reads once. The agent does a dummy read.
+- Ctrl-C sent to a hung program stayed in the keyboard buffer and killed the next one. The agent now clears it.
+- Microsoft's NOSRVBLD reads memory it never set. It worked on Linux by luck (zeroed memory) and failed or hung in real DOS. CLEANRUN clears memory first.
+- Making COMMAND /C honest broke makefiles that delete missing files; hence the DEL exception.
+- With the default link options a C program holds a full 64 KB data segment. AGENT and ASH are linked with /CP:1, or MASM runs out of memory.
+- Dead end: patching LOCATE.ASM (EXE2BIN). It is not used; E2BINIT.ASM is the live code.

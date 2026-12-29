@@ -127,6 +127,7 @@ def source_tree():
     t = {k: v for k, v in t.items() if "/SELECT/" not in k}
     t["SRC/TOOLS/NOSRVBLD.COM"] = (OURS / "UTIL/CLEANRUN.COM").read_bytes()   # that tool reads memory it never set
     t["SRC/SETENV.BAT"] = SETENV.replace("\n", "\r\n").encode()
+    t["SRC/SETENV.ASH"] = SETENV.replace("@ECHO OFF\n", "").replace("\n", "\r\n").encode()
     return t
 
 if __name__ == "__main__":

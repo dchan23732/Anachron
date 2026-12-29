@@ -28,7 +28,7 @@ def save(name):
     else: run("git", "tag", "-a", name, "-m", f"Milestone {name}")
     tmp = STORE / f".{name}.partial"; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
     run("git", "bundle", "create", tmp / "anachron.bundle", "--all")
-    shutil.copy(ROOT / "build/anachron.img", tmp)
+    run("cp", "--sparse=always", ROOT / "build/anachron.img", tmp)      # mostly empty space
     (tmp / "INFO.txt").write_text(f"Anachron {name}\ncommit {run('git', 'rev-parse', 'HEAD')}\nsaved {time.strftime('%Y-%m-%d %H:%M')}\n\n"
         "Boot it:    qemu-system-i386 -snapshot -drive file=anachron.img,format=raw\n"
         f"Get source: git clone -b {name} anachron.bundle Anachron\n")
@@ -41,7 +41,7 @@ def restore(name, dest):
     if dest.exists(): sys.exit(f"{dest} already exists; choose a new folder")
     check(d); run("git", "clone", "-q", "-b", name, d / "anachron.bundle", dest, cwd=STORE)
     run("git", "switch", "-q", "-c", f"from-{name}", cwd=dest); (dest / "build").mkdir(exist_ok=True)
-    shutil.copy(d / "anachron.img", dest / "build/anachron.img"); (dest / "build/anachron.img").chmod(0o644); print(f"restored {name} to {dest}")
+    run("cp", "--sparse=always", d / "anachron.img", dest / "build/anachron.img"); (dest / "build/anachron.img").chmod(0o644); print(f"restored {name} to {dest}")
 
 def verify(name):
     check(STORE / name)

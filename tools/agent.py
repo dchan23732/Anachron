@@ -52,10 +52,10 @@ class Link:
             if not b: raise LinkDown("the virtual machine has gone")
             self.buf += b
 
-    def post(self, op, payload=b""):
+    def post(self, op, payload=b"", wait=20):
         self.seq = (self.seq + 1) & 0xFF; self.last = b"Q" + bytes([self.seq]) + op.encode() + struct.pack("<H", len(payload)) + payload
-        self.repeat()
-    def repeat(self): self.s.settimeout(20); self.s.sendall(b"\x01" + self.last + struct.pack("<H", crc(self.last)))
+        self.repeat(wait)
+    def repeat(self, wait=20): self.s.settimeout(wait); self.s.sendall(b"\x01" + self.last + struct.pack("<H", crc(self.last)))
 
     def reply(self, timeout):
         """Reply to the last post, or None. Stale replies are dropped."""
@@ -78,17 +78,25 @@ class Agent:
     def __init__(self, vm, com=None, timeout=30):
         self.vm = vm; self.link = Link(com or f"{vm.dir.name}/com1"); self.hello(timeout)
 
+    KEEP = 48 * 1024        # longest output returned whole is twice this
+
     def hello(self, timeout=30):
-        end = time.time() + timeout
+        """Wait until the guest agent answers. The zeros complete, and so discard, any half-received request."""
+        end = time.time() + timeout; n = 0; mine = set()
         while time.time() < end:
-            self.link.post("H")
-            if self.link.reply(0.3): return
+            try:
+                self.link.s.settimeout(0.3); self.link.s.sendall(bytes(4110 if n % 8 == 4 else 16)); n += 1
+                self.link.post("H", wait=0.3); mine.add(self.link.seq)
+            except TimeoutError: pass       # its input is full: the guest is not reading yet
+            stop = time.time() + 0.3
+            while (f := self.link.frame(max(0, stop - time.time()))):
+                if f[0] == "R" and f[1] in mine and f[3].startswith(b"ANACHRON-AGENT"): return
         raise LinkDown(f"the guest agent did not answer in {timeout}s; screen:\n{self.vm.screen()}")
 
-    def read(self, path, limit=None):
+    def read(self, path, limit=None, start=0):
         out = b""; p = path.encode("cp437") + b"\0"
         while limit is None or len(out) < limit:
-            b = self.link.ask("R", p + struct.pack("<iH", len(out), 4096), f"read {path}"); out += b
+            b = self.link.ask("R", p + struct.pack("<iH", start + len(out), 4096), f"read {path}"); out += b
             if len(b) < 4096: break
         return out[:limit]
     def write(self, path, data):
@@ -114,9 +122,17 @@ class Agent:
             f = self.stop()
         if f[2]: raise GuestError(f[2], command)
         code, h, mode, size = struct.unpack_from("<hBBi", f[3]); crash = f[3][8:].decode("cp437").replace("\r", "")
-        out = self.read(r"D:\TEMP\AGENT.OUT").decode("cp437").replace("\r\n", "\n") if size else ""
+        f = r"D:\TEMP\AGENT.OUT"; out = b""
+        if size > 2 * self.KEEP: out = self.read(f, self.KEEP) + f"\r\n[... {size - 2 * self.KEEP} bytes left out; the whole output is in {f} ...]\r\n".encode() + self.read(f, start=size - self.KEEP)
+        elif size: out = self.read(f)
+        out = out.decode("cp437").replace("\r\n", "\n")
         if code < 0: raise GuestError(-code, f"start {command}")
         return Result(code, how or HOW[h], out, crash, screen)
+
+    def script(self, text, args="", timeout=60):
+        """Run an ASH script: long lines, IF/WHILE/FOR blocks, STRICT ON. See HELP in the shell."""
+        self.write(r"D:\TEMP\AGENT.ASH", text.replace("\r\n", "\n").replace("\n", "\r\n").encode("cp437"))
+        return self.run(rf"C:\ANACHRON\ASH.EXE D:\TEMP\AGENT.ASH {args}".strip(), timeout, direct=True)
 
     def stop(self):
         """Stop the running program: Ctrl-C first (works when it waits for input), then NMI (works even with interrupts off)."""
@@ -127,6 +143,22 @@ class Agent:
             self.vm.qmp("inject-nmi")
             if (f := self.link.reply(0.05)): return f
         raise LinkDown(f"the guest is stuck and must be reset; screen:\n{self.vm.screen()}")
+
+    def trial(self, src, check="ver", timeout=20):
+        """Install IO.SYS, MSDOS.SYS and COMMAND.COM from a guest directory on the other slot and start it once.
+        Keeps it only if the agent comes up and `check` succeeds; otherwise the last good system is back when this returns.
+        Returns (accepted, explanation)."""
+        for c in (f"EPOCH INSTALL {src}", "EPOCH TRY"):
+            r = self.run(c)
+            if r.code: return False, f"{c} failed: {r.output}"
+        try:
+            self.reboot(timeout); r = self.run(check, timeout)
+            if r.code == 0 and r.how == "exit":
+                r = self.run("EPOCH OK"); return r.code == 0, r.output.strip()
+            why = f"the new system started, but '{check}' ended with {r.how} {r.code}: {r.output.strip()}"
+        except LinkDown as e: why = f"the new system did not come up: {e}"
+        self.reset(timeout)
+        return False, why
 
     def poweroff(self, wait=10):
         self.link.ask("P")

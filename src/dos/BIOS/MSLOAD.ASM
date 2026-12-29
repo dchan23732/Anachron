@@ -63,7 +63,7 @@ org	0h
 start:
 	jmp Save_Input_Values
 SYS_Version	dw	EXPECTED_VERSION ;AN001; From VERSIONA.INC file
-Mystacks	dw	64 dup (0)	;AN000; local stack
+Mystacks	dw	192 dup (0)	;AN000; local stack. Anachron: was 64 words, too few when interrupts nest
 MyStack_ptr	label	word
 
 ;local data

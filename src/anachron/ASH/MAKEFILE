@@ -1,1 +1,16 @@
-all:
+#**     makefile for the Anachron shell
+
+inc	=..\..\INC
+dos	=..\..\DOS
+hinc	=..\..\H
+extcsw	=-I..\LIB
+lib	=..\LIB
+
+all:	ash.exe
+
+ash.obj: ash.c ash.h ..\LIB\low.h
+
+edit.obj: edit.c ash.h
+
+ash.exe: ash.obj edit.obj ..\LIB\low.obj ..\LIB\launch.obj
+	link ash+edit+..\LIB\low+..\LIB\launch,ash,nul /STACK:12288 /CP:1;

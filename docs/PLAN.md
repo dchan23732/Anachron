@@ -110,7 +110,7 @@ Recognizably Windows-inspired, with our own artwork: taskbar, launcher menu, tit
 Each one ends with a bootable image, passing tests and a git tag.
 
 **M0. Operating table.** Build unmodified DOS 4.0 from source and boot it. Fix the known release damage
-(line endings, character encoding; the small boot stack was measured and is safe on our virtual machine). Build the test harness: boot, type, read serial, screenshot, power off.
+(line endings, character encoding; the small boot stack was enlarged in M1). Build the test harness: boot, type, read serial, screenshot, power off.
 *Done when:* one command builds, boots, runs DIR and reports pass/fail, repeatably.
 
 **M1. Reflexes.** Agent stages A0 and A1, two-slot trial boot, serial console, reliable exit codes, new shell (history, completion, long command lines, better batch files), crash logging, clean power-off.
@@ -179,7 +179,7 @@ Every stage keeps a boot test on the older configuration until we retire it deli
 
 - **M0: done 2026-12-29.** See `docs/JOURNAL.md`.
 
-- **M1: in progress**, started 2026-12-29.
+- **M1: done 2026-12-29.** Agent stages A0 and A1 work. Shell: `docs/SHELL.md`. Agent guide: `docs/AGENT.md`.
 
 ## Settled with the user (2026-12-29)
 
