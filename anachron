@@ -11,6 +11,7 @@ case "$c" in
     exec qemu-system-i386 -name Anachron -M pc-i440fx-9.2 -accel kvm -cpu pentium -m 16 -vga std -nic none \
       -drive file="$d",format=raw,if=ide,snapshot=$snap ;;
   ai) exec python3 tools/ai.py "$@" ;;
+  exam) exec python3 tools/exam.py "$@" ;;
   vm) exec python3 tools/vmctl.py "$@" ;;
   selfbuild) exec python3 tools/selfbuild.py "$@" ;;
   save|restore|verify) exec python3 tools/milestone.py "$c" "$@" ;;
